@@ -50,11 +50,11 @@ We take security vulnerabilities seriously. If you discover a security issue, pl
 
 - **Non-root User**: Both production containers run as an unprivileged user
 - **Image Scanning**: Trivy scans both images in CI
-- **Small Images**: python:3.11-slim and node:24-alpine, without package managers
+- **Small Images**: python:3.11-slim and node:24-alpine, without pip, npm or yarn
 
 ### CI/CD Security
 
-- **Automated Scans**: Security scans on every push and weekly; findings fail the run
+- **Automated Scans**: Security scans on every pull request, on every push to `master`, and weekly; findings fail the run
 - **Dependency Updates**: Dependabot configured for all ecosystems
 - **Locked Dependencies**: `uv.lock` and `pnpm-lock.yaml` are used in CI and in the images
 
@@ -114,7 +114,7 @@ uv run --extra dev bandit -c pyproject.toml -r app
 
 # Python dependency audit
 uv export --locked --extra dev --no-emit-project --output-file /tmp/requirements.txt
-uvx pip-audit --disable-pip --require-hashes --requirement /tmp/requirements.txt
+uv run --extra dev pip-audit --disable-pip --require-hashes --requirement /tmp/requirements.txt
 
 # Node.js audit
 cd ../frontend

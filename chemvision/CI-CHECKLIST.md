@@ -4,7 +4,7 @@
 ./ci-check.sh
 ```
 
-This runs everything below except the last two items, and tells you if it skipped the image builds because Docker is not running.
+This runs everything below except `make dev`. If Docker is not running, it skips the image builds and tells you.
 
 ## Backend (in `backend/`)
 
@@ -28,4 +28,4 @@ This runs everything below except the last two items, and tells you if it skippe
 
 ## After the push
 
-Check both workflows on the [Actions tab](https://github.com/MysterionRise/molecule-detection/actions). They take about four minutes. [CI.md](../.github/CI.md) describes each job.
+Both workflows start when you open a pull request, or push to `master` or a `claude/` branch. Check them on the [Actions tab](https://github.com/MysterionRise/molecule-detection/actions). They take about four minutes. [CI.md](../.github/CI.md) describes each job.

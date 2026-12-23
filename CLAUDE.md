@@ -109,24 +109,24 @@ The conversion endpoints wrap errors in `detail`:
   }
 }
 ```
-Unhandled exceptions return the same fields without the `detail` wrapper. Validation errors (422) keep FastAPI's format, and 429 responses use slowapi's. `frontend/lib/api.ts` handles all of them.
+Unhandled exceptions return the same fields without the `detail` wrapper. Validation errors (422) keep FastAPI's format, and 429 responses use slowapi's. `frontend/lib/api.ts` handles all of them except the 429, which shows a generic message.
 
 ## Code Quality Standards
 
 - **Backend**: 80%+ test coverage, strict mypy type checking (with Pydantic plugin), ruff linting
 - **Frontend**: ESLint flat config (next/core-web-vitals + TypeScript + JSX a11y), Prettier formatting, strict TypeScript
-- **Pre-commit hooks**: Configured in the root `.pre-commit-config.yaml`; install with `uvx pre-commit install`
+- **Pre-commit hooks**: Configured in the root `.pre-commit-config.yaml`; install with `uv tool install pre-commit`, then `pre-commit install`
 - **Lockfiles**: `backend/uv.lock` and `frontend/pnpm-lock.yaml`. After changing `pyproject.toml`, run `uv lock`, or CI and the Docker build will fail
 
 ## Security
 
 - **SECURITY.md**: Vulnerability reporting procedures and security measures
-- **`.github/workflows/security.yml`**: Runs the scans below on every push and weekly. Findings fail the run
+- **`.github/workflows/security.yml`**: Runs the scans below on every pull request, on pushes to `master` and `claude/**`, and weekly. Findings fail the run
 - **Bandit**: SAST scanning for Python code
 - **detect-secrets**: Pre-commit hook with `.secrets.baseline`
 - **Dependency auditing**: `pip-audit` (Python) and `pnpm audit` (Node.js)
 - **Trivy**: Scans both images for high and critical flaws that have a fix
-- **Docker**: Both production images run as a non-root user and contain no package managers
+- **Docker**: Both production images run as a non-root user, without pip, npm or yarn
 - **Dependabot**: Weekly updates for uv, npm, Docker, and GitHub Actions (`.github/dependabot.yml`)
 
 ## Key Configuration Files
@@ -137,11 +137,11 @@ Unhandled exceptions return the same fields without the `detail` wrapper. Valida
 - `.github/workflows/ci.yml` - CI pipeline definition
 - `.github/workflows/security.yml` - Security scans
 - `.github/CI.md` - Detailed CI workflow documentation
+- `.github/CODEOWNERS` - Code ownership rules
 - `chemvision/commitlint.config.js` - Conventional commits enforcement
 - `chemvision/CONTRIBUTING.md` - Contribution guidelines
 - `chemvision/SECURITY.md` - Security policy
 - `chemvision/CI-CHECKLIST.md` - CI verification checklist
-- `chemvision/CODEOWNERS` - Code ownership rules
 - `chemvision/.editorconfig` - Editor configuration
 - `chemvision/docs/ROADMAP.md` - Goal, sessions and what was dropped
 - `chemvision/docs/QA_BUG_REPORT.md` - Bug list from February 2026, with what is fixed

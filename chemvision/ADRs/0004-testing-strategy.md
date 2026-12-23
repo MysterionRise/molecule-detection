@@ -158,7 +158,7 @@ frontend/tests/
 
 ### CI Integration
 
-Tests run on every push and PR:
+Tests run on every pull request and on pushes to `master`:
 
 ```yaml
 # Backend

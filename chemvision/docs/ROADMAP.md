@@ -18,7 +18,7 @@ three conversions. What 1.0 gives us is a finished, trustworthy app and a base f
 
 - The app is a sound shell: FastAPI, Next.js, 62 backend and 63 frontend tests, all passing.
 - One conversion works: `isopentane`. Everything else returns "not yet implemented", including the example in the root README.
-- Since session 1, `make dev` works from a fresh clone, and CI and the security scans run on every push. Dependabot starts once the work is on `master`.
+- Since session 1, `make dev` works from a fresh clone, and CI and the security scans run on every pull request. Dependabot starts once the work is on `master`.
 - The tests check one molecule. A rigged engine that is right only for isopentane passed all 62 backend tests.
 - `structure2name/` is an unfinished 2021 Java stub. Its 7 test names are worth keeping.
 
@@ -134,7 +134,7 @@ a configurable API address, security headers, and less user input in the logs.
 ## Needs the owner
 
 - **Go-ahead to install and run Orthonym, Openclatura and NISPO** in an isolated environment (session 4). The permission check refused this in December. It also refused a comparison of nazuchem with OPSIN.
-- **GitHub settings:** turn on Dependabot alerts and protect `master`. Both are off.
+- **GitHub settings:** turn on Dependabot alerts and private vulnerability reporting, and protect `master`. All three are off.
 - **Source of the isopentane figure** in the repo root. Its licence is not recorded, so it cannot go into a published test set yet.
 
 ## Not checked

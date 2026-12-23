@@ -26,7 +26,8 @@ Thank you for your interest in contributing to ChemVision! This document provide
 
 3. **Install the pre-commit hooks**
    ```bash
-   uvx pre-commit install
+   uv tool install pre-commit
+   pre-commit install
    ```
 
 4. **Start development servers**
@@ -114,9 +115,9 @@ We use [Conventional Commits](https://www.conventionalcommits.org/) format:
 ```bash
 feat(api): add image-to-structure endpoint
 fix(frontend): correct validation error display
-docs: update API documentation
+docs: update api documentation
 test(backend): add naming service unit tests
-security: add non-root Docker user
+security: add non-root docker user
 ```
 
 ### Rules
@@ -152,7 +153,7 @@ security: add non-root Docker user
 
 5. **Run pre-commit on all files**
    ```bash
-   uvx pre-commit run --all-files
+   pre-commit run --all-files
    ```
 
 ### PR Requirements

@@ -121,7 +121,7 @@ Run the same checks locally before pushing:
 ./ci-check.sh
 ```
 
-On GitHub, one workflow runs the tests, builds the images and starts `make dev`. A second one scans the code, the dependencies and the images for known vulnerabilities. See [CI.md](../.github/CI.md).
+On every pull request, one workflow runs the tests, builds the images and starts `make dev`. A second one scans the code, the dependencies and the images for known vulnerabilities. See [CI.md](../.github/CI.md).
 
 ## Architecture
 

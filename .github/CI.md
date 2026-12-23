@@ -1,6 +1,6 @@
 # Continuous integration
 
-Two workflows run on GitHub Actions: on every push to `master`, `main`, `develop` and `claude/**`, on pull requests to the first three, and by hand from the Actions tab. The versions they install come from the lockfiles, so a run can only break because of a change in this repository, a new base image or a newly published vulnerability.
+Two workflows run on GitHub Actions: on every push to `master`, `main`, `develop` and `claude/**`, on pull requests to the first three, and by hand from the Actions tab. Packages come from the lockfiles, so a run rarely breaks without a change in this repository. What can still move is the base images, the runner, the actions' own releases and the list of known vulnerabilities.
 
 ## CI (`workflows/ci.yml`)
 
@@ -8,9 +8,7 @@ Two workflows run on GitHub Actions: on every push to `master`, `main`, `develop
 |---|---|
 | Backend Tests | `ruff` lint and format, `mypy` in strict mode, `pytest` with at least 80% coverage, on Python 3.11 |
 | Frontend Tests | ESLint, Vitest with at least 80% coverage, production build with type checking, on Node 24 |
-| Docker Build | Builds both production images and requests a page from each. Then runs `make dev` and does the same on ports 3000 and 8000 |
-
-ESLint warnings do not fail the run. There is one at the moment, about the drag-and-drop area on the image tab, which cannot be reached by keyboard yet.
+| Docker Build | Builds both production images, requests a page from each and waits until Docker reports them healthy. Then runs `make dev` and requests a page from ports 3000 and 8000 |
 
 ## Security Scans (`workflows/security.yml`)
 
@@ -31,7 +29,7 @@ Trivy is pinned by digest, because its release tags were hijacked in March 2026 
 
 ## Dependabot (`dependabot.yml`)
 
-Opens weekly pull requests for Python, Node.js, Docker images and GitHub Actions, with minor and patch updates grouped. It starts once the file is on `master`.
+Opens weekly pull requests for Python, Node.js, Docker images and GitHub Actions, with minor and patch updates of packages grouped. It leaves new Node majors and new Python versions to us, because `ci.yml` and the Dockerfiles have to move together. It starts once the file is on `master`.
 
 ## Running the checks locally
 
