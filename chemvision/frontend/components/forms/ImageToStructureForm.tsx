@@ -169,6 +169,8 @@ export function ImageToStructureForm() {
                   <div className="flex items-center gap-4">
                     <div className="relative h-32 w-32 bg-white rounded border flex items-center justify-center overflow-hidden">
                       {preview ? (
+                        // next/image cannot optimise a data: URL
+                        // eslint-disable-next-line @next/next/no-img-element
                         <img
                           src={preview}
                           alt="Preview"

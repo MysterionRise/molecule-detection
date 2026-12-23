@@ -86,22 +86,24 @@ describe('ResultCard', () => {
     })
   })
 
-  it('downloads SMILES result correctly', async () => {
-    render(<ResultCard title="Test" result="CC(C)CC" source="demo" type="smiles" />)
+  it.each([
+    { type: 'smiles', result: 'CC(C)CC', filename: 'molecule.smi' },
+    { type: 'name', result: '2-methylbutane', filename: 'molecule.txt' },
+  ] as const)('downloads a $type result as $filename', async ({ type, result, filename }) => {
+    // jsdom cannot follow the link, so record what would have been downloaded.
+    let downloadedAs: string | undefined
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+      this: HTMLAnchorElement
+    ) {
+      downloadedAs = this.download
+    })
+    render(<ResultCard title="Test" result={result} source="demo" type={type} />)
 
-    const downloadButton = screen.getByRole('button', { name: /Download/i })
-    await user.click(downloadButton)
+    await user.click(screen.getByRole('button', { name: /Download/i }))
 
-    expect(global.URL.createObjectURL).toHaveBeenCalled()
-  })
-
-  it('downloads name result correctly', async () => {
-    render(<ResultCard title="Test" result="isopentane" source="ml" type="name" />)
-
-    const downloadButton = screen.getByRole('button', { name: /Download/i })
-    await user.click(downloadButton)
-
-    expect(global.URL.createObjectURL).toHaveBeenCalled()
+    expect(downloadedAs).toBe(filename)
+    const blob = vi.mocked(URL.createObjectURL).mock.calls[0][0] as Blob
+    await expect(blob.text()).resolves.toBe(result)
   })
 
   it('has accessible copy button', () => {
