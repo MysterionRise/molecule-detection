@@ -13,7 +13,7 @@ We take security vulnerabilities seriously. If you discover a security issue, pl
 ### How to Report
 
 1. **Do NOT** open a public GitHub issue for security vulnerabilities
-2. Email security concerns to the project maintainers
+2. Report it privately: on GitHub, open the **Security** tab and choose **Report a vulnerability**. If the button is not there, open an issue that asks for a private contact and says nothing about the flaw
 3. Include detailed information about the vulnerability:
    - Type of vulnerability
    - Steps to reproduce
@@ -44,19 +44,21 @@ We take security vulnerabilities seriously. If you discover a security issue, pl
 - **Static Analysis**: Bandit SAST scanning for Python code
 - **Dependency Scanning**: pip-audit (Python), pnpm audit (Node.js)
 - **Secret Detection**: detect-secrets pre-commit hook
-- **Type Safety**: MyPy strict mode, TypeScript strict mode
+- **Type Safety**: mypy strict mode, TypeScript strict mode
 
 ### Container Security
 
-- **Non-root User**: Backend container runs as unprivileged user
-- **Image Scanning**: Trivy vulnerability scanner in CI
-- **Minimal Base Images**: python:3.11-slim, node:20-slim
+- **Non-root User**: Both production containers run as an unprivileged user
+- **Image Scanning**: Trivy scans both images in CI
+- **Small Images**: python:3.11-slim and node:24-alpine, without package managers
 
 ### CI/CD Security
 
-- **Automated Scans**: Weekly security scans via GitHub Actions
+- **Automated Scans**: Security scans on every push and weekly; findings fail the run
 - **Dependency Updates**: Dependabot configured for all ecosystems
-- **Branch Protection**: Required checks before merging
+- **Locked Dependencies**: `uv.lock` and `pnpm-lock.yaml` are used in CI and in the images
+
+`master` is not a protected branch yet, so GitHub does not require these checks before a merge.
 
 ### Application Security
 
@@ -92,11 +94,12 @@ We take security vulnerabilities seriously. If you discover a security issue, pl
 - Image upload endpoint accepts files up to 10MB
 - No authentication/authorization (demo phase)
 - CORS allows localhost origins only
+- Image uploads are limited to 10 requests a minute per client; the other endpoints are not limited yet
 
 ### Future Phases
 
 - Add authentication (JWT/OAuth)
-- Implement rate limiting
+- Limit the rate of every endpoint
 - Add audit logging
 - Enable HTTPS in production
 
@@ -107,24 +110,26 @@ We take security vulnerabilities seriously. If you discover a security issue, pl
 ```bash
 # Python SAST
 cd backend
-bandit -c pyproject.toml -r app
+uv run --extra dev bandit -c pyproject.toml -r app
 
 # Python dependency audit
-pip-audit
+uv export --locked --extra dev --no-emit-project --output-file /tmp/requirements.txt
+uvx pip-audit --disable-pip --require-hashes --requirement /tmp/requirements.txt
 
 # Node.js audit
-cd frontend
+cd ../frontend
 pnpm audit
 
-# Secret detection
-detect-secrets scan
+# Secret detection, from the repository root
+cd ../..
+uvx pre-commit run detect-secrets --all-files
 ```
 
 ### Updating Security Baseline
 
 ```bash
-# Regenerate secrets baseline after addressing false positives
-detect-secrets scan --baseline .secrets.baseline
+# From the repository root, after checking that every finding is a false positive
+uvx detect-secrets scan --baseline chemvision/.secrets.baseline --exclude-files '(pnpm-lock\.yaml|uv\.lock)$'
 ```
 
 ## Acknowledgments

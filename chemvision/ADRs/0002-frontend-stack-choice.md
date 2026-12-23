@@ -4,6 +4,8 @@
 
 **Status**: Accepted
 
+**Update, December 2026**: The app now runs on Next.js 16 and React 19. The components in `components/ui/` are written in the shadcn/ui style but do not use Radix, so their keyboard and screen-reader behaviour is our own code and needs our own tests.
+
 ## Context
 
 The frontend needs to provide an elegant, accessible UI for three main workflows:

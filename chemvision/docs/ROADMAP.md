@@ -16,10 +16,9 @@ three conversions. What 1.0 gives us is a finished, trustworthy app and a base f
 
 ## Where the project stands
 
-- The app is a sound shell: FastAPI, Next.js, 62 backend and 43 frontend tests, all passing.
+- The app is a sound shell: FastAPI, Next.js, 62 backend and 63 frontend tests, all passing.
 - One conversion works: `isopentane`. Everything else returns "not yet implemented", including the example in the root README.
-- A fresh clone does not start with Docker, because the pnpm version is not pinned. CI on GitHub fails for the same reason: on 2026-12-23 the backend job passed, and the frontend and Docker jobs failed ([run](https://github.com/MysterionRise/molecule-detection/actions/runs/51456572059)).
-- Security scans and Dependabot are not running. Their files are in `chemvision/.github/`, which GitHub ignores.
+- Since session 1, `make dev` works from a fresh clone, and CI and the security scans run on every push. Dependabot starts once the work is on `master`.
 - The tests check one molecule. A rigged engine that is right only for isopentane passed all 62 backend tests.
 - `structure2name/` is an unfinished 2021 Java stub. Its 7 test names are worth keeping.
 
@@ -49,18 +48,13 @@ Each session is one branch and one pull request. Start one with: *"Do session N 
 You can stop after session 2, 4 or 7 and still have something complete. Prototype code and exact versions are in
 [`spikes/2026-12`](spikes/2026-12/README.md).
 
-### 1. Make the repo healthy
+### 1. Make the repo healthy (done 2026-12-23)
 
-Work in this order, or CI goes red halfway:
-
-1. Pin pnpm: `"packageManager": "pnpm@10.28.0"` in `frontend/package.json`.
-2. Limit the `lib/` rule in `.gitignore` to the backend, and rewrite the missing `frontend/tests/lib/api.test.ts`. The original was never committed.
-3. Move CI, security and Dependabot files to the root `.github/`, merge the two `ci.yml` files, and update the action versions.
-4. Move from Node 20 (past end of life) to 24, and from Next.js 14.1 (37 known advisories) to 16. Next 16.5.3 built and passed all tests in a trial; `next lint` has to be replaced with `eslint .`.
-5. Add a backend lockfile. Reset the rate limiter between tests. Fix the paths in `ci-check.sh` and the pre-commit config.
-6. Correct `CLAUDE.md`, and give the root README a short description, a status and run instructions. Point the README roadmap here.
-
-**Done when** CI is green on GitHub with coverage enforced on both sides, its Docker job starts the `make dev` stack and gets a page from port 3000 and `/health` from port 8000, and the security workflow has run once. (Cloud sessions cannot run `make dev` themselves: there is no Docker daemon.)
+- pnpm, the Python packages and the Trivy image are pinned. `make dev` used to fail because a newer pnpm refused to install.
+- Next.js 16, React 19 and Node 24. `pnpm audit` went from 112 known vulnerabilities to none.
+- CI, security scans and Dependabot sit in the root `.github/`, where GitHub reads them. Coverage of at least 80% is enforced on both sides, and CI starts `make dev` and requests a page.
+- The first container scan found flaws in tools that came with the base images. Those tools are gone from both images.
+- The missing API client tests exist, the local scripts and commit hooks work, and the docs match the code.
 
 ### 2. Name to structure works
 
@@ -145,6 +139,5 @@ a configurable API address, security headers, and less user input in the logs.
 
 ## Not checked
 
-- The frontend Docker image and `make dev` were tried with pnpm pinned, but only with the system-package steps stubbed out.
 - What other projects can do comes from their own documentation, read by one reviewer.
 - Real phone photos, hand-drawn structures and pages with several molecules were not tested.

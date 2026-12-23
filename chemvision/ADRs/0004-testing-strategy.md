@@ -30,7 +30,7 @@ ChemVision started as a Phase 1 POC with minimal testing. To elevate the project
 We enforce 80% minimum coverage for both frontend and backend:
 
 - **Backend**: Configured via `pyproject.toml` with `fail_under = 80`
-- **Frontend**: Configured via `vitest.config.ts` with thresholds for lines, branches, functions, and statements
+- **Frontend**: Configured via `vitest.config.mts` with thresholds for lines, branches, functions, and statements
 
 ### Testing Pyramid
 
@@ -74,10 +74,11 @@ We follow the testing pyramid with emphasis on:
 #### Test Configuration
 
 ```python
-# pytest.ini / pyproject.toml
+# pyproject.toml, shortened
 testpaths = ["app/tests"]
 asyncio_mode = "auto"
-addopts = ["--cov=app", "--cov-fail-under=80"]
+addopts = ["--cov=app"]
+fail_under = 80  # in [tool.coverage.report]
 ```
 
 ### Frontend Testing Strategy
@@ -102,11 +103,12 @@ addopts = ["--cov=app", "--cov-fail-under=80"]
 - `tests/components/StructureToNameForm.test.tsx`
 - `tests/components/ImageToStructureForm.test.tsx`
 - `tests/components/ResultCard.test.tsx`
+- `tests/components/Tabs.test.tsx`
 
 #### Test Configuration
 
 ```typescript
-// vitest.config.ts
+// vitest.config.mts, shortened
 coverage: {
   provider: 'v8',
   thresholds: {
@@ -150,7 +152,8 @@ frontend/tests/
     ├── NameToStructureForm.test.tsx
     ├── StructureToNameForm.test.tsx
     ├── ImageToStructureForm.test.tsx
-    └── ResultCard.test.tsx
+    ├── ResultCard.test.tsx
+    └── Tabs.test.tsx
 ```
 
 ### CI Integration
@@ -159,13 +162,13 @@ Tests run on every push and PR:
 
 ```yaml
 # Backend
-pytest -v --cov=app --cov-fail-under=80
+uv run pytest --cov-fail-under=80
 
 # Frontend
 pnpm test:coverage
 ```
 
-Coverage reports uploaded to Codecov for tracking trends.
+Both jobs fail below 80% coverage.
 
 ## Consequences
 
