@@ -23,6 +23,12 @@ RUN corepack enable && pnpm run build
 FROM base AS runner
 WORKDIR /app
 
+# The server runs with plain node, so the package managers are only attack surface
+RUN apk upgrade --no-cache && \
+    rm -rf /usr/local/lib/node_modules /opt/yarn-* \
+        /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack \
+        /usr/local/bin/yarn /usr/local/bin/yarnpkg
+
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
 

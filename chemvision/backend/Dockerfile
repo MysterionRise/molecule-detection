@@ -15,6 +15,9 @@ FROM python:3.11-slim AS runner
 
 WORKDIR /app
 
+# The app runs from the virtual env, so the base image's build tools are only attack surface
+RUN python -m pip uninstall --yes setuptools wheel pip
+
 # Copy virtual env from builder (no uv, no dev deps)
 COPY --from=builder /opt/venv /opt/venv
 ENV PATH="/opt/venv/bin:$PATH"
