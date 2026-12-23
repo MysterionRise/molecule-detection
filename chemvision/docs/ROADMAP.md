@@ -18,7 +18,7 @@ three conversions. What 1.0 gives us is a finished, trustworthy app and a base f
 
 - The app is a sound shell: FastAPI, Next.js, 62 backend and 43 frontend tests, all passing.
 - One conversion works: `isopentane`. Everything else returns "not yet implemented", including the example in the root README.
-- A fresh clone does not start with Docker, because the pnpm version is not pinned.
+- A fresh clone does not start with Docker, because the pnpm version is not pinned. CI on GitHub fails for the same reason: on 2026-12-23 the backend job passed, and the frontend and Docker jobs failed ([run](https://github.com/MysterionRise/molecule-detection/actions/runs/51456572059)).
 - Security scans and Dependabot are not running. Their files are in `chemvision/.github/`, which GitHub ignores.
 - The tests check one molecule. A rigged engine that is right only for isopentane passed all 62 backend tests.
 - `structure2name/` is an unfinished 2021 Java stub. Its 7 test names are worth keeping.
@@ -145,6 +145,6 @@ a configurable API address, security headers, and less user input in the logs.
 
 ## Not checked
 
-- Docker images were built only with the system-package steps stubbed out. No run on GitHub Actions was observed.
+- The frontend Docker image and `make dev` were tried with pnpm pinned, but only with the system-package steps stubbed out.
 - What other projects can do comes from their own documentation, read by one reviewer.
 - Real phone photos, hand-drawn structures and pages with several molecules were not tested.
