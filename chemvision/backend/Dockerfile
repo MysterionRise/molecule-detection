@@ -1,27 +1,21 @@
-# ---- Build stage: install dependencies (including build tools) ----
+# ---- Build stage: install the locked production dependencies ----
 FROM python:3.11-slim AS builder
 
+COPY --from=ghcr.io/astral-sh/uv:0.11.32 /uv /usr/local/bin/uv
+
 WORKDIR /app
+COPY pyproject.toml uv.lock ./
 
-# Install build-time system dependencies
-RUN apt-get update && apt-get install -y \
-    gcc \
-    && rm -rf /var/lib/apt/lists/*
-
-# Copy dependency files
-COPY pyproject.toml ./
-
-# Install only production dependencies into a virtual env
-RUN python -m venv /opt/venv && \
-    /opt/venv/bin/pip install --no-cache-dir --upgrade pip && \
-    /opt/venv/bin/pip install --no-cache-dir .
+# The app itself is copied into the runtime stage, so only its dependencies are installed here
+ENV UV_PROJECT_ENVIRONMENT=/opt/venv UV_PYTHON_DOWNLOADS=never UV_LINK_MODE=copy
+RUN uv sync --locked --no-install-project --no-cache
 
 # ---- Runtime stage: lean production image ----
 FROM python:3.11-slim AS runner
 
 WORKDIR /app
 
-# Copy virtual env from builder (no gcc, no dev deps)
+# Copy virtual env from builder (no uv, no dev deps)
 COPY --from=builder /opt/venv /opt/venv
 ENV PATH="/opt/venv/bin:$PATH"
 
