@@ -1,0 +1,82 @@
+solvent/reagent	acetone	CC(C)=O
+solvent/reagent	toluene	Cc1ccccc1
+solvent/reagent	benzene	c1ccccc1
+solvent/reagent	chloroform	ClC(Cl)Cl
+solvent/reagent	acetic acid	CC(=O)O
+solvent/reagent	ether	CCOCC
+solvent/reagent	diethyl ether	CCOCC
+solvent/reagent	formaldehyde	C=O
+solvent/reagent	urea	NC(N)=O
+solvent/reagent	water	O
+solvent/reagent	ammonia	N
+solvent/reagent	sulfuric acid	OS(=O)(=O)O
+solvent/reagent	sodium chloride	[Na+].[Cl-]
+solvent/reagent	hydrogen peroxide	OO
+solvent/reagent	isopropyl alcohol	CC(C)O
+solvent/reagent	ethyl acetate	CCOC(C)=O
+abbreviation	DMSO	CS(C)=O
+abbreviation	THF	C1CCOC1
+abbreviation	DMF	CN(C)C=O
+abbreviation	DCM	ClCCl
+abbreviation	TNT	Cc1c([N+](=O)[O-])cc([N+](=O)[O-])cc1[N+](=O)[O-]
+abbreviation	EDTA	OC(=O)CN(CCN(CC(=O)O)CC(=O)O)CC(=O)O
+abbreviation	MDMA	CNC(C)Cc1ccc2OCOc2c1
+abbreviation	DDT	ClC(Cl)(Cl)C(c1ccc(Cl)cc1)c1ccc(Cl)cc1
+biomolecule	glucose	OC[C@H]1OC(O)[C@H](O)[C@@H](O)[C@@H]1O
+biomolecule	fructose	OCC1(O)OC[C@@H](O)[C@@H](O)[C@@H]1O
+biomolecule	sucrose	OC[C@H]1O[C@H](O[C@]2(CO)O[C@H](CO)[C@@H](O)[C@@H]2O)[C@H](O)[C@@H](O)[C@@H]1O
+biomolecule	citric acid	OC(=O)CC(O)(CC(=O)O)C(=O)O
+biomolecule	alanine	C[C@H](N)C(=O)O
+biomolecule	L-tryptophan	N[C@@H](Cc1c[nH]c2ccccc12)C(=O)O
+biomolecule	cholesterol	CC(C)CCC[C@@H](C)[C@H]1CC[C@H]2[C@@H]3CC=C4C[C@@H](O)CC[C@]4(C)[C@H]3CC[C@]12C
+biomolecule	testosterone	C[C@]12CCC(=O)C=C1CC[C@@H]1[C@@H]2CC[C@]2(C)[C@@H](O)CC[C@@H]12
+biomolecule	dopamine	NCCc1ccc(O)c(O)c1
+biomolecule	serotonin	NCCc1c[nH]c2ccc(O)cc12
+biomolecule	adrenaline	CNC[C@H](O)c1ccc(O)c(O)c1
+biomolecule	adenosine triphosphate	Nc1ncnc2c1ncn2[C@@H]1O[C@H](COP(=O)(O)OP(=O)(O)OP(=O)(O)O)[C@@H](O)[C@H]1O
+biomolecule	vitamin C	OC[C@H](O)[C@H]1OC(=O)C(O)=C1O
+biomolecule	ascorbic acid	OC[C@H](O)[C@H]1OC(=O)C(O)=C1O
+natural product	caffeine	Cn1cnc2c1c(=O)n(C)c(=O)n2C
+natural product	nicotine	CN1CCC[C@H]1c1cccnc1
+natural product	menthol	CC(C)[C@@H]1CC[C@@H](C)C[C@H]1O
+natural product	limonene	CC(=C)C1CCC(C)=CC1
+natural product	vanillin	COc1cc(C=O)ccc1O
+natural product	capsaicin	COc1cc(CNC(=O)CCCC/C=C/C(C)C)ccc1O
+natural product	morphine	CN1CC[C@]23c4c5ccc(O)c4O[C@H]2[C@@H](O)C=C[C@H]3[C@H]1C5
+natural product	quinine	COc1ccc2nccc([C@@H](O)[C@@H]3C[C@@H]4CCN3C[C@@H]4C=C)c2c1
+natural product	resveratrol	Oc1ccc(/C=C/c2cc(O)cc(O)c2)cc1
+natural product	curcumin	COc1cc(/C=C/C(=O)CC(=O)/C=C/c2ccc(O)c(OC)c2)ccc1O
+natural product	camphor	CC1(C)C2CCC1(C)C(=O)C2
+drug INN	aspirin	CC(=O)Oc1ccccc1C(=O)O
+drug INN	acetylsalicylic acid	CC(=O)Oc1ccccc1C(=O)O
+drug INN	paracetamol	CC(=O)Nc1ccc(O)cc1
+drug INN	acetaminophen	CC(=O)Nc1ccc(O)cc1
+drug INN	ibuprofen	CC(C)Cc1ccc(cc1)C(C)C(=O)O
+drug INN	naproxen	COc1ccc2cc(ccc2c1)[C@H](C)C(=O)O
+drug INN	diclofenac	OC(=O)Cc1ccccc1Nc1c(Cl)cccc1Cl
+drug INN	diazepam	CN1C(=O)CN=C(c2ccccc2)c2cc(Cl)ccc12
+drug INN	metformin	CN(C)C(=N)NC(=N)N
+drug INN	omeprazole	COc1ccc2[nH]c(nc2c1)S(=O)Cc1ncc(C)c(OC)c1C
+drug INN	fluoxetine	CNCCC(Oc1ccc(cc1)C(F)(F)F)c1ccccc1
+drug INN	atorvastatin	CC(C)c1c(C(=O)Nc2ccccc2)c(c2ccccc2)c(c2ccc(F)cc2)n1CC[C@@H](O)C[C@@H](O)CC(=O)O
+drug INN	sildenafil	CCCc1nn(C)c2c1nc([nH]c2=O)c1cc(ccc1OCC)S(=O)(=O)N1CCN(C)CC1
+drug INN	penicillin G	CC1(C)S[C@@H]2[C@H](NC(=O)Cc3ccccc3)C(=O)N2[C@H]1C(=O)O
+drug INN	amoxicillin	CC1(C)S[C@@H]2[C@H](NC(=O)[C@H](N)c3ccc(O)cc3)C(=O)N2[C@H]1C(=O)O
+drug INN	lidocaine	CCN(CC)CC(=O)Nc1c(C)cccc1C
+drug INN	warfarin	CC(=O)CC(c1ccccc1)C1=C(O)c2ccccc2OC1=O
+brand	Tylenol	CC(=O)Nc1ccc(O)cc1
+brand	Advil	CC(C)Cc1ccc(cc1)C(C)C(=O)O
+brand	Viagra	CCCc1nn(C)c2c1nc([nH]c2=O)c1cc(ccc1OCC)S(=O)(=O)N1CCN(C)CC1
+brand	Prozac	CNCCC(Oc1ccc(cc1)C(F)(F)F)c1ccccc1
+brand	Valium	CN1C(=O)CN=C(c2ccccc2)c2cc(Cl)ccc12
+brand	Lipitor	CC(C)c1c(C(=O)Nc2ccccc2)c(c2ccccc2)c(c2ccc(F)cc2)n1CC[C@@H](O)C[C@@H](O)CC(=O)O
+everyday	baking soda	[Na+].OC([O-])=O
+everyday	table salt	[Na+].[Cl-]
+everyday	rubbing alcohol	CC(C)O
+everyday	alcohol	CCO
+everyday	ethanol	CCO
+everyday	MSG	[Na+].N[C@@H](CCC(=O)O)C(=O)[O-]
+formula	H2O	O
+formula	NaCl	[Na+].[Cl-]
+formula	C6H6	c1ccccc1
+formula	CO2	O=C=O
