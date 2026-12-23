@@ -7,120 +7,129 @@ on:
     branches: [main, master, develop]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   backend:
     name: Backend Tests
     runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        python-version: ['3.11']
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: chemvision/backend
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v5
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v7
         with:
-          python-version: ${{ matrix.python-version }}
-          cache: 'pip'
+          python-version: '3.11'
 
-      - name: Install dependencies
+      - name: Install locked dependencies
         run: |
-          cd chemvision/backend
-          python -m pip install --upgrade pip || true
-          pip install -e ".[dev]"
+          pip install uv==0.11.32
+          uv sync --locked --extra dev
 
       - name: Run ruff (lint)
-        run: |
-          cd chemvision/backend
-          ruff check .
+        run: uv run --no-sync ruff check .
 
       - name: Run ruff (format check)
-        run: |
-          cd chemvision/backend
-          ruff format --check .
+        run: uv run --no-sync ruff format --check .
 
       - name: Run mypy (type check)
-        run: |
-          cd chemvision/backend
-          mypy app
+        run: uv run --no-sync mypy app
 
-      - name: Run pytest
-        run: |
-          cd chemvision/backend
-          python -m pytest -v --cov=app --cov-report=term-missing --cov-report=xml
-
-      - name: Upload coverage reports
-        uses: codecov/codecov-action@v3
-        with:
-          file: ./chemvision/backend/coverage.xml
-          flags: backend
-          name: backend-coverage
+      - name: Run pytest with coverage
+        run: uv run --no-sync pytest --cov-fail-under=80
 
   frontend:
     name: Frontend Tests
     runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        node-version: ['20']
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: chemvision/frontend
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
+      # pnpm's version comes from "packageManager" in package.json
       - name: Enable Corepack
         run: corepack enable
 
-      - name: Set up Node.js ${{ matrix.node-version }}
-        uses: actions/setup-node@v4
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v7
         with:
-          node-version: ${{ matrix.node-version }}
+          node-version: '24'
           cache: 'pnpm'
           cache-dependency-path: chemvision/frontend/pnpm-lock.yaml
 
-      - name: Install dependencies
-        run: |
-          cd chemvision/frontend
-          pnpm install --frozen-lockfile
+      - name: Install locked dependencies
+        run: pnpm install --frozen-lockfile
 
       - name: Run ESLint
-        run: |
-          cd chemvision/frontend
-          pnpm lint
+        run: pnpm lint
 
-      - name: Run tests
-        run: |
-          cd chemvision/frontend
-          pnpm test --run
+      - name: Run tests with coverage
+        run: pnpm test:coverage
 
       - name: Build
-        run: |
-          cd chemvision/frontend
-          pnpm build
+        run: pnpm build
 
   docker:
     name: Docker Build
     runs-on: ubuntu-latest
+    timeout-minutes: 20
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@v4
 
       - name: Build backend image
-        uses: docker/build-push-action@v5
+        uses: docker/build-push-action@v7
         with:
           context: ./chemvision/backend
-          push: false
+          load: true
           tags: chemvision-backend:test
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=backend
+          cache-to: type=gha,scope=backend,mode=max
 
       - name: Build frontend image
-        uses: docker/build-push-action@v5
+        uses: docker/build-push-action@v7
         with:
           context: ./chemvision/frontend
-          push: false
+          load: true
           tags: chemvision-frontend:test
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=frontend
+          cache-to: type=gha,scope=frontend,mode=max
+
+      - name: Check that the production images serve requests
+        run: |
+          docker run --detach --name backend --publish 8001:8000 chemvision-backend:test
+          docker run --detach --name frontend --publish 3001:3000 chemvision-frontend:test
+          retry='--retry 30 --retry-delay 2 --retry-all-errors --max-time 10'
+          curl --fail --silent --show-error $retry http://localhost:8001/health | grep '"status":"ok"'
+          curl --fail --silent --show-error $retry http://localhost:3001/ | grep --only-matching --max-count 1 '<title>[^<]*</title>'
+
+      - name: Check that "make dev" serves requests
+        working-directory: chemvision
+        run: |
+          make dev ARGS="--detach --wait --wait-timeout 180"
+          retry='--retry 30 --retry-delay 2 --retry-all-errors --max-time 30'
+          curl --fail --silent --show-error $retry http://localhost:8000/health | grep '"status":"ok"'
+          curl --fail --silent --show-error $retry http://localhost:3000/ | grep --only-matching --max-count 1 '<title>[^<]*</title>'
+
+      - name: Show container logs
+        if: failure()
+        run: |
+          docker logs backend || true
+          docker logs frontend || true
+          docker compose -f chemvision/ops/docker-compose.yml logs

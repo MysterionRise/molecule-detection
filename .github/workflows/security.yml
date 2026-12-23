@@ -1,0 +1,95 @@
+name: Security Scans
+
+on:
+  push:
+    branches: [main, master, develop, claude/**]
+  pull_request:
+    branches: [main, master, develop]
+  schedule:
+    # Run weekly on Mondays at 00:00 UTC
+    - cron: '0 0 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python-security:
+    name: Python Security Scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: chemvision/backend
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+
+      - name: Install locked dependencies
+        run: |
+          pip install uv==0.11.32
+          uv sync --locked --extra dev
+
+      - name: Run Bandit (SAST)
+        run: uv run --no-sync bandit -c pyproject.toml -r app
+
+      - name: Run pip-audit (locked dependencies)
+        run: |
+          uv export --quiet --locked --extra dev --no-emit-project --output-file "$RUNNER_TEMP/requirements.txt"
+          uvx pip-audit --desc on --disable-pip --require-hashes --requirement "$RUNNER_TEMP/requirements.txt"
+
+  node-security:
+    name: Node.js Security Scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: chemvision/frontend
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+
+      - name: Run pnpm audit (locked dependencies)
+        run: |
+          corepack enable
+          pnpm audit --audit-level=high
+
+  container-security:
+    name: Container Security Scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [backend, frontend]
+    env:
+      # Pinned by digest: release tags of trivy and trivy-action were hijacked in March 2026
+      TRIVY_IMAGE: aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build ${{ matrix.image }} image
+        run: |
+          docker build --pull --tag scan-target chemvision/${{ matrix.image }}
+          docker save scan-target --output "$RUNNER_TEMP/image.tar"
+
+      # Only vulnerabilities that an update would fix can fail this job
+      - name: Run Trivy
+        run: |
+          docker run --rm --volume "$RUNNER_TEMP/image.tar:/image.tar:ro" "$TRIVY_IMAGE" \
+            image --input /image.tar --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1
