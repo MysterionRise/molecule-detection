@@ -12,23 +12,23 @@ help:
 	@echo "make install    - Install dependencies locally"
 
 dev:
-	docker compose -f ops/docker-compose.yml up --build
+	docker compose -f ops/docker-compose.yml up --build --renew-anon-volumes $(ARGS)
 
 test:
 	@echo "Running backend tests..."
-	cd backend && pytest -v --cov=app --cov-report=term-missing
+	cd backend && uv run --locked --extra dev pytest
 	@echo "\nRunning frontend tests..."
-	cd frontend && pnpm test:run
+	cd frontend && pnpm test:coverage
 
 fmt:
 	@echo "Formatting backend..."
-	cd backend && ruff format .
+	cd backend && uv run --locked --extra dev ruff format .
 	@echo "Formatting frontend..."
 	cd frontend && pnpm format
 
 lint:
 	@echo "Linting backend..."
-	cd backend && ruff check . && mypy app
+	cd backend && uv run --locked --extra dev ruff check . && uv run --locked --extra dev ruff format --check . && uv run --locked --extra dev mypy app
 	@echo "Linting frontend..."
 	cd frontend && pnpm lint
 
@@ -42,10 +42,10 @@ clean:
 	find . -type d -name ".mypy_cache" -exec rm -rf {} + 2>/dev/null || true
 	find . -type d -name ".ruff_cache" -exec rm -rf {} + 2>/dev/null || true
 	rm -rf backend/htmlcov backend/.coverage
-	rm -rf frontend/.next frontend/out
+	rm -rf frontend/.next frontend/out frontend/coverage
 
 install:
 	@echo "Installing backend dependencies..."
-	cd backend && pip install -e ".[dev]"
+	cd backend && uv sync --locked --extra dev
 	@echo "Installing frontend dependencies..."
-	cd frontend && pnpm install
+	cd frontend && pnpm install --frozen-lockfile

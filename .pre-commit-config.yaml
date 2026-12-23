@@ -1,0 +1,56 @@
+# Hooks run from the repository root, so every path below starts there.
+default_install_hook_types: [pre-commit, commit-msg]
+default_stages: [pre-commit]
+
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: trailing-whitespace
+        args: [--markdown-linebreak-ext=md]
+        exclude: '\.patch$'  # a blank context line in a patch is a single space
+      - id: end-of-file-fixer
+      - id: check-yaml
+      - id: check-added-large-files
+      - id: check-merge-conflict
+      - id: detect-private-key
+
+  - repo: https://github.com/Yelp/detect-secrets
+    rev: v1.5.0
+    hooks:
+      - id: detect-secrets
+        args: ['--baseline', 'chemvision/.secrets.baseline']
+        exclude: '(pnpm-lock\.yaml|package-lock\.json|uv\.lock)$'
+
+  # Run through uv so the hooks use the same locked versions as CI
+  - repo: local
+    hooks:
+      - id: ruff
+        name: ruff
+        entry: uv run --project chemvision/backend --locked --extra dev ruff check --fix --exit-non-zero-on-fix
+        language: system
+        types_or: [python, pyi]
+        files: ^chemvision/backend/
+        require_serial: true
+      - id: ruff-format
+        name: ruff-format
+        entry: uv run --project chemvision/backend --locked --extra dev ruff format
+        language: system
+        types_or: [python, pyi]
+        files: ^chemvision/backend/
+        require_serial: true
+      - id: mypy
+        name: mypy
+        entry: uv run --directory chemvision/backend --locked --extra dev mypy app
+        language: system
+        types_or: [python, pyi]
+        files: ^chemvision/backend/
+        pass_filenames: false
+
+  - repo: https://github.com/alessandrojcm/commitlint-pre-commit-hook
+    rev: v9.11.0
+    hooks:
+      - id: commitlint
+        stages: [commit-msg]
+        args: ['--config', 'chemvision/commitlint.config.js']
+        additional_dependencies: ['@commitlint/config-conventional']
