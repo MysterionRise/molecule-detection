@@ -45,7 +45,7 @@ jobs:
       - name: Run pip-audit (locked dependencies)
         run: |
           uv export --quiet --locked --extra dev --no-emit-project --output-file "$RUNNER_TEMP/requirements.txt"
-          uvx pip-audit --desc on --disable-pip --require-hashes --requirement "$RUNNER_TEMP/requirements.txt"
+          uv run --no-sync pip-audit --desc on --disable-pip --require-hashes --requirement "$RUNNER_TEMP/requirements.txt"
 
   node-security:
     name: Node.js Security Scan

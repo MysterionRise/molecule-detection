@@ -91,17 +91,17 @@ describe('ResultCard', () => {
     { type: 'name', result: '2-methylbutane', filename: 'molecule.txt' },
   ] as const)('downloads a $type result as $filename', async ({ type, result, filename }) => {
     // jsdom cannot follow the link, so record what would have been downloaded.
-    let downloadedAs: string | undefined
+    let download: { name: string; from: string } | undefined
     vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
       this: HTMLAnchorElement
     ) {
-      downloadedAs = this.download
+      download = { name: this.download, from: this.href }
     })
     render(<ResultCard title="Test" result={result} source="demo" type={type} />)
 
     await user.click(screen.getByRole('button', { name: /Download/i }))
 
-    expect(downloadedAs).toBe(filename)
+    expect(download).toEqual({ name: filename, from: 'blob:test-url' })
     const blob = vi.mocked(URL.createObjectURL).mock.calls[0][0] as Blob
     await expect(blob.text()).resolves.toBe(result)
   })

@@ -116,6 +116,15 @@ jobs:
           retry='--retry 30 --retry-delay 2 --retry-all-errors --max-time 10'
           curl --fail --silent --show-error $retry http://localhost:8001/health | grep '"status":"ok"'
           curl --fail --silent --show-error $retry http://localhost:3001/ | grep --only-matching --max-count 1 '<title>[^<]*</title>'
+          for name in backend frontend; do
+            for _ in $(seq 45); do
+              health=$(docker inspect --format '{{.State.Health.Status}}' "$name")
+              [ "$health" = healthy ] && break
+              sleep 2
+            done
+            echo "$name is $health"
+            [ "$health" = healthy ]
+          done
 
       - name: Check that "make dev" serves requests
         working-directory: chemvision

@@ -3,6 +3,9 @@ import nextVitals from 'eslint-config-next/core-web-vitals'
 import nextTypescript from 'eslint-config-next/typescript'
 import jsxA11y from 'eslint-plugin-jsx-a11y'
 
+const a11yRules = jsxA11y.flatConfigs.recommended.rules
+const [, staticElementOptions] = a11yRules['jsx-a11y/no-static-element-interactions']
+
 export default defineConfig([
   ...nextVitals,
   ...nextTypescript,
@@ -10,10 +13,11 @@ export default defineConfig([
     // eslint-config-next registers the jsx-a11y plugin but enables only a few of its rules.
     files: ['**/*.{ts,tsx}'],
     rules: {
-      ...jsxA11y.flatConfigs.recommended.rules,
+      ...a11yRules,
       'jsx-a11y/click-events-have-key-events': 'warn',
-      'jsx-a11y/no-static-element-interactions': 'warn',
+      'jsx-a11y/no-static-element-interactions': ['warn', staticElementOptions],
 
+      'no-loss-of-precision': 'error',
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
       '@typescript-eslint/no-explicit-any': 'warn',
       '@typescript-eslint/consistent-type-imports': 'error',

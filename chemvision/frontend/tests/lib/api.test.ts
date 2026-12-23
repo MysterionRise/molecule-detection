@@ -18,6 +18,7 @@ async function failure(promise: Promise<unknown>): Promise<ApiError> {
 
 beforeEach(() => {
   vi.stubGlobal('fetch', fetchMock)
+  vi.stubEnv('NEXT_PUBLIC_API_URL', undefined)
 })
 
 afterEach(() => {

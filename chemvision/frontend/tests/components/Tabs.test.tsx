@@ -54,11 +54,11 @@ describe('Tabs', () => {
 
   it('leaves the choice to the parent when controlled', async () => {
     const onValueChange = vi.fn()
-    const user = renderTabs({ value: 'one', onValueChange })
+    const user = renderTabs({ value: 'two', onValueChange })
 
     await user.click(tab('Three'))
 
     expect(onValueChange).toHaveBeenCalledWith('three')
-    expect(tab('One')).toHaveAttribute('aria-selected', 'true')
+    expect(tab('Two')).toHaveAttribute('aria-selected', 'true')
   })
 })
