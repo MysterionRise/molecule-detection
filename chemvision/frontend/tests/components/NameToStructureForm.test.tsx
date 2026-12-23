@@ -72,7 +72,8 @@ describe('NameToStructureForm', () => {
   it('shows loading state during submission', async () => {
     // Mock a slow response
     vi.mocked(apiClient.nameToStructure).mockImplementation(
-      () => new Promise((resolve) => setTimeout(() => resolve({ smiles: 'CC', source: 'demo' }), 100))
+      () =>
+        new Promise((resolve) => setTimeout(() => resolve({ smiles: 'CC', source: 'demo' }), 100))
     )
 
     render(<NameToStructureForm />)

@@ -71,8 +71,7 @@ describe('StructureToNameForm', () => {
 
   it('shows loading state during submission', async () => {
     vi.mocked(apiClient.structureToName).mockImplementation(
-      () =>
-        new Promise((resolve) => setTimeout(() => resolve({ name: 'test', source: 'ml' }), 100))
+      () => new Promise((resolve) => setTimeout(() => resolve({ name: 'test', source: 'ml' }), 100))
     )
 
     render(<StructureToNameForm />)

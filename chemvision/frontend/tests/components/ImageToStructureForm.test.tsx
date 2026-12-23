@@ -158,8 +158,7 @@ describe('ImageToStructureForm', () => {
 
   it('shows loading state during submission', async () => {
     vi.mocked(apiClient.imageToStructure).mockImplementation(
-      () =>
-        new Promise((resolve) => setTimeout(() => resolve({ smiles: 'CC', source: 'ml' }), 100))
+      () => new Promise((resolve) => setTimeout(() => resolve({ smiles: 'CC', source: 'ml' }), 100))
     )
 
     render(<ImageToStructureForm />)

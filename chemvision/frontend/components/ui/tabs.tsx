@@ -32,7 +32,9 @@ const Tabs = React.forwardRef<
   }, [])
 
   return (
-    <TabsContext.Provider value={{ value, onValueChange: handleValueChange, baseId, tabValues, registerTab }}>
+    <TabsContext.Provider
+      value={{ value, onValueChange: handleValueChange, baseId, tabValues, registerTab }}
+    >
       <div ref={ref} className={cn('', className)} {...props} />
     </TabsContext.Provider>
   )

@@ -87,9 +87,7 @@ async function parseErrorResponse(response: Response): Promise<ApiError> {
 
     // Handle validation errors (422) — FastAPI returns {"detail": [{loc, msg, type}, ...]}
     if (response.status === 422 && Array.isArray(data.detail)) {
-      const validationErrors = data.detail
-        .map((e: { msg: string }) => e.msg)
-        .join(', ')
+      const validationErrors = data.detail.map((e: { msg: string }) => e.msg).join(', ')
       return new ApiError(
         validationErrors || 'Validation error',
         'VALIDATION_ERROR',

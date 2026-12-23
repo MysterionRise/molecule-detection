@@ -129,7 +129,11 @@ describe('errors', () => {
       reply(
         {
           detail: [
-            { type: 'string_too_short', loc: ['body', 'name'], msg: 'String should have at least 1 character' },
+            {
+              type: 'string_too_short',
+              loc: ['body', 'name'],
+              msg: 'String should have at least 1 character',
+            },
             { type: 'missing', loc: ['body', 'other'], msg: 'Field required' },
           ],
         },
@@ -176,7 +180,9 @@ describe('errors', () => {
     fetchMock.mockImplementation(
       (_url: string, init: RequestInit) =>
         new Promise((_resolve, reject) => {
-          init.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')))
+          init.signal?.addEventListener('abort', () =>
+            reject(new DOMException('Aborted', 'AbortError'))
+          )
         })
     )
 
