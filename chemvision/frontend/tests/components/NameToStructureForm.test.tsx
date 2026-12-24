@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { NameToStructureForm } from '@/components/forms/NameToStructureForm'
-import { apiClient, ApiError } from '@/lib/api'
+import { apiClient, ApiError, type StructureResponse } from '@/lib/api'
 
 // Mock the API client
 vi.mock('@/lib/api', () => ({
@@ -22,6 +22,14 @@ vi.mock('@/lib/api', () => ({
   },
 }))
 
+const isopentane: StructureResponse = {
+  smiles: 'CCC(C)C',
+  inchikey: 'QWTDNUCVQCZILF-UHFFFAOYSA-N',
+  svg: '<svg xmlns="http://www.w3.org/2000/svg"/>',
+  warnings: [],
+  source: 'tool',
+}
+
 describe('NameToStructureForm', () => {
   const user = userEvent.setup()
 
@@ -32,16 +40,16 @@ describe('NameToStructureForm', () => {
   it('renders the form with all elements', () => {
     render(<NameToStructureForm />)
 
-    expect(screen.getByText('IUPAC Name to Structure')).toBeInTheDocument()
-    expect(screen.getByLabelText(/IUPAC Chemical Name/i)).toBeInTheDocument()
-    expect(screen.getByPlaceholderText(/e.g., isopentane/i)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Convert to SMILES/i })).toBeInTheDocument()
+    expect(screen.getByText('Name to Structure')).toBeInTheDocument()
+    expect(screen.getByLabelText(/Chemical Name/i)).toBeInTheDocument()
+    expect(screen.getByPlaceholderText(/e.g., 3,4-dimethylhexane/i)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Show structure/i })).toBeInTheDocument()
   })
 
   it('shows validation error for empty input', async () => {
     render(<NameToStructureForm />)
 
-    const submitButton = screen.getByRole('button', { name: /Convert to SMILES/i })
+    const submitButton = screen.getByRole('button', { name: /Show structure/i })
     await user.click(submitButton)
 
     await waitFor(() => {
@@ -50,20 +58,19 @@ describe('NameToStructureForm', () => {
   })
 
   it('submits form and displays result on success', async () => {
-    const mockResponse = { smiles: 'CC(C)CC', source: 'demo' as const }
-    vi.mocked(apiClient.nameToStructure).mockResolvedValueOnce(mockResponse)
+    vi.mocked(apiClient.nameToStructure).mockResolvedValueOnce(isopentane)
 
     render(<NameToStructureForm />)
 
-    const input = screen.getByLabelText(/IUPAC Chemical Name/i)
+    const input = screen.getByLabelText(/Chemical Name/i)
     await user.type(input, 'isopentane')
 
-    const submitButton = screen.getByRole('button', { name: /Convert to SMILES/i })
+    const submitButton = screen.getByRole('button', { name: /Show structure/i })
     await user.click(submitButton)
 
     await waitFor(() => {
-      expect(screen.getByText('CC(C)CC')).toBeInTheDocument()
-      expect(screen.getByText('Demo')).toBeInTheDocument()
+      expect(screen.getByText('CCC(C)C')).toBeInTheDocument()
+      expect(screen.getByRole('img', { name: /Drawing of isopentane/ })).toBeInTheDocument()
     })
 
     expect(apiClient.nameToStructure).toHaveBeenCalledWith('isopentane')
@@ -72,16 +79,15 @@ describe('NameToStructureForm', () => {
   it('shows loading state during submission', async () => {
     // Mock a slow response
     vi.mocked(apiClient.nameToStructure).mockImplementation(
-      () =>
-        new Promise((resolve) => setTimeout(() => resolve({ smiles: 'CC', source: 'demo' }), 100))
+      () => new Promise((resolve) => setTimeout(() => resolve(isopentane), 100))
     )
 
     render(<NameToStructureForm />)
 
-    const input = screen.getByLabelText(/IUPAC Chemical Name/i)
+    const input = screen.getByLabelText(/Chemical Name/i)
     await user.type(input, 'test')
 
-    const submitButton = screen.getByRole('button', { name: /Convert to SMILES/i })
+    const submitButton = screen.getByRole('button', { name: /Show structure/i })
     await user.click(submitButton)
 
     // Button should be disabled during loading
@@ -94,14 +100,14 @@ describe('NameToStructureForm', () => {
 
     render(<NameToStructureForm />)
 
-    const input = screen.getByLabelText(/IUPAC Chemical Name/i)
+    const input = screen.getByLabelText(/Chemical Name/i)
     await user.type(input, 'invalid-molecule')
 
-    const submitButton = screen.getByRole('button', { name: /Convert to SMILES/i })
+    const submitButton = screen.getByRole('button', { name: /Show structure/i })
     await user.click(submitButton)
 
     await waitFor(() => {
-      expect(screen.getByText('Conversion failed')).toBeInTheDocument()
+      expect(screen.getByRole('alert')).toHaveTextContent('Conversion failed')
     })
   })
 
@@ -110,10 +116,10 @@ describe('NameToStructureForm', () => {
 
     render(<NameToStructureForm />)
 
-    const input = screen.getByLabelText(/IUPAC Chemical Name/i)
+    const input = screen.getByLabelText(/Chemical Name/i)
     await user.type(input, 'test')
 
-    const submitButton = screen.getByRole('button', { name: /Convert to SMILES/i })
+    const submitButton = screen.getByRole('button', { name: /Show structure/i })
     await user.click(submitButton)
 
     await waitFor(() => {
@@ -121,20 +127,32 @@ describe('NameToStructureForm', () => {
     })
   })
 
+  it('keeps the drawing labelled with the converted name while a new one is typed', async () => {
+    vi.mocked(apiClient.nameToStructure).mockResolvedValueOnce(isopentane)
+    render(<NameToStructureForm />)
+    const input = screen.getByLabelText(/Chemical Name/i)
+
+    await user.type(input, 'isopentane')
+    await user.click(screen.getByRole('button', { name: /Show structure/i }))
+    await screen.findByRole('img', { name: /Drawing of isopentane/ })
+    await user.type(input, '-2-ol')
+
+    expect(screen.getByRole('img', { name: /Drawing of isopentane,/ })).toBeInTheDocument()
+  })
+
   it('clears previous result when submitting new request', async () => {
-    const mockResponse = { smiles: 'CC(C)CC', source: 'demo' as const }
-    vi.mocked(apiClient.nameToStructure).mockResolvedValue(mockResponse)
+    vi.mocked(apiClient.nameToStructure).mockResolvedValue(isopentane)
 
     render(<NameToStructureForm />)
 
-    const input = screen.getByLabelText(/IUPAC Chemical Name/i)
+    const input = screen.getByLabelText(/Chemical Name/i)
 
     // First submission
     await user.type(input, 'isopentane')
-    await user.click(screen.getByRole('button', { name: /Convert to SMILES/i }))
+    await user.click(screen.getByRole('button', { name: /Show structure/i }))
 
     await waitFor(() => {
-      expect(screen.getByText('CC(C)CC')).toBeInTheDocument()
+      expect(screen.getByText('CCC(C)C')).toBeInTheDocument()
     })
 
     // Clear and submit again
@@ -146,11 +164,11 @@ describe('NameToStructureForm', () => {
       new ApiError('Not found', 'NOT_FOUND', 'id', 404)
     )
 
-    await user.click(screen.getByRole('button', { name: /Convert to SMILES/i }))
+    await user.click(screen.getByRole('button', { name: /Show structure/i }))
 
     await waitFor(() => {
       // Previous result should be cleared
-      expect(screen.queryByText('CC(C)CC')).not.toBeInTheDocument()
+      expect(screen.queryByText('CCC(C)C')).not.toBeInTheDocument()
       expect(screen.getByText('Not found')).toBeInTheDocument()
     })
   })

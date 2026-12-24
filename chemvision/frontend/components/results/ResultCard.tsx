@@ -1,18 +1,29 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
+import type { ResultSource } from '@/lib/api'
 import { Copy, Check, Download } from 'lucide-react'
 
 interface ResultCardProps {
   title: string
+  description?: string
   result: string
-  source: 'demo' | 'ml' | 'tool'
+  source: ResultSource
   type: 'smiles' | 'name'
+  /** Shown above the result. */
+  children?: ReactNode
 }
 
-export function ResultCard({ title, result, source, type }: ResultCardProps) {
+export function ResultCard({
+  title,
+  description = 'Successfully converted',
+  result,
+  source,
+  type,
+  children,
+}: ResultCardProps) {
   const [copied, setCopied] = useState(false)
 
   const handleCopy = async () => {
@@ -38,13 +49,11 @@ export function ResultCard({ title, result, source, type }: ResultCardProps) {
   }
 
   const sourceLabels = {
-    demo: 'Demo',
     ml: 'ML Model',
     tool: 'Chemical Tool',
   }
 
   const sourceColors = {
-    demo: 'bg-yellow-100 text-yellow-800',
     ml: 'bg-blue-100 text-blue-800',
     tool: 'bg-green-100 text-green-800',
   }
@@ -58,9 +67,11 @@ export function ResultCard({ title, result, source, type }: ResultCardProps) {
             {sourceLabels[source]}
           </span>
         </div>
-        <CardDescription>Successfully converted</CardDescription>
+        <CardDescription>{description}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
+        {children}
+
         <div
           className="bg-white p-4 rounded border border-green-200 font-mono text-sm break-all"
           aria-live="polite"

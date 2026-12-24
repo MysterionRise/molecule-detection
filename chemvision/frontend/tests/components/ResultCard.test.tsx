@@ -34,7 +34,7 @@ describe('ResultCard', () => {
   })
 
   it('renders SMILES result correctly', () => {
-    render(<ResultCard title="SMILES Notation" result="CC(C)CC" source="demo" type="smiles" />)
+    render(<ResultCard title="SMILES Notation" result="CC(C)CC" source="tool" type="smiles" />)
 
     expect(screen.getByText('SMILES Notation')).toBeInTheDocument()
     expect(screen.getByText('CC(C)CC')).toBeInTheDocument()
@@ -46,12 +46,6 @@ describe('ResultCard', () => {
 
     expect(screen.getByText('IUPAC Name')).toBeInTheDocument()
     expect(screen.getByText('isopentane')).toBeInTheDocument()
-  })
-
-  it('shows correct source badge for demo', () => {
-    render(<ResultCard title="Test" result="test" source="demo" type="smiles" />)
-
-    expect(screen.getByText('Demo')).toBeInTheDocument()
   })
 
   it('shows correct source badge for ML', () => {
@@ -67,7 +61,7 @@ describe('ResultCard', () => {
   })
 
   it('copies result to clipboard when copy button clicked', async () => {
-    render(<ResultCard title="Test" result="CC(C)CC" source="demo" type="smiles" />)
+    render(<ResultCard title="Test" result="CC(C)CC" source="tool" type="smiles" />)
 
     const copyButton = screen.getByRole('button', { name: /Copy/i })
     await user.click(copyButton)
@@ -76,7 +70,7 @@ describe('ResultCard', () => {
   })
 
   it('shows copied confirmation after copying', async () => {
-    render(<ResultCard title="Test" result="CC(C)CC" source="demo" type="smiles" />)
+    render(<ResultCard title="Test" result="CC(C)CC" source="tool" type="smiles" />)
 
     const copyButton = screen.getByRole('button', { name: /Copy/i })
     await user.click(copyButton)
@@ -97,7 +91,7 @@ describe('ResultCard', () => {
     ) {
       download = { name: this.download, from: this.href }
     })
-    render(<ResultCard title="Test" result={result} source="demo" type={type} />)
+    render(<ResultCard title="Test" result={result} source="tool" type={type} />)
 
     await user.click(screen.getByRole('button', { name: /Download/i }))
 
@@ -107,28 +101,28 @@ describe('ResultCard', () => {
   })
 
   it('has accessible copy button', () => {
-    render(<ResultCard title="Test" result="test" source="demo" type="smiles" />)
+    render(<ResultCard title="Test" result="test" source="tool" type="smiles" />)
 
     const copyButton = screen.getByRole('button', { name: /Copy to clipboard/i })
     expect(copyButton).toBeInTheDocument()
   })
 
   it('has accessible download button', () => {
-    render(<ResultCard title="Test" result="test" source="demo" type="smiles" />)
+    render(<ResultCard title="Test" result="test" source="tool" type="smiles" />)
 
     const downloadButton = screen.getByRole('button', { name: /Download result/i })
     expect(downloadButton).toBeInTheDocument()
   })
 
   it('displays result in monospace font area', () => {
-    render(<ResultCard title="Test" result="CC(C)CC" source="demo" type="smiles" />)
+    render(<ResultCard title="Test" result="CC(C)CC" source="tool" type="smiles" />)
 
     const resultArea = screen.getByText('CC(C)CC')
     expect(resultArea.closest('div')).toHaveClass('font-mono')
   })
 
   it('uses aria-live for dynamic result', () => {
-    render(<ResultCard title="Test" result="CC(C)CC" source="demo" type="smiles" />)
+    render(<ResultCard title="Test" result="CC(C)CC" source="tool" type="smiles" />)
 
     const resultArea = screen.getByText('CC(C)CC').closest('[aria-live]')
     expect(resultArea).toHaveAttribute('aria-live', 'polite')

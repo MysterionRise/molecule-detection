@@ -5,14 +5,22 @@
 const REQUEST_TIMEOUT_MS = 30_000
 
 // Types matching backend schemas
+export type ResultSource = 'ml' | 'tool'
+
 export interface StructureResponse {
   smiles: string
-  source: 'demo' | 'ml' | 'tool'
+  /** Null for molecules that InChI cannot describe, such as polymer units. */
+  inchikey: string | null
+  /** Drawing of the molecule, as an SVG document. */
+  svg: string
+  /** Reasons to check the result with extra care, in plain words. */
+  warnings: string[]
+  source: ResultSource
 }
 
 export interface NameResponse {
   name: string
-  source: 'demo' | 'ml' | 'tool'
+  source: ResultSource
 }
 
 export interface ErrorDetail {
@@ -143,7 +151,7 @@ async function parseErrorResponse(response: Response): Promise<ApiError> {
  */
 export const apiClient = {
   /**
-   * Convert IUPAC chemical name to SMILES notation.
+   * Convert a chemical name to a structure.
    */
   async nameToStructure(name: string): Promise<StructureResponse> {
     const response = await fetchWithTimeout(`${getApiUrl()}/api/name-to-structure`, {
@@ -181,7 +189,7 @@ export const apiClient = {
   },
 
   /**
-   * Extract SMILES notation from a molecular structure image.
+   * Read a structure from an image.
    */
   async imageToStructure(file: File): Promise<StructureResponse> {
     const formData = new FormData()

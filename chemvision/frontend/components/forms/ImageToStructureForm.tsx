@@ -4,7 +4,7 @@ import { useState, useCallback } from 'react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
-import { ResultCard } from '@/components/results/ResultCard'
+import { StructureResult } from '@/components/results/StructureResult'
 import { apiClient, ApiError, type StructureResponse } from '@/lib/api'
 import { Upload, Loader2, X, Image as ImageIcon } from 'lucide-react'
 
@@ -114,7 +114,7 @@ export function ImageToStructureForm() {
         <CardHeader>
           <CardTitle>Image to Structure</CardTitle>
           <CardDescription>
-            Upload a molecular structure image to extract SMILES notation (OCSR)
+            Upload a drawing of a molecule to get its SMILES notation. Not available yet.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -197,14 +197,7 @@ export function ImageToStructureForm() {
         </CardContent>
       </Card>
 
-      {result && (
-        <ResultCard
-          title="SMILES Notation"
-          result={result.smiles}
-          source={result.source}
-          type="smiles"
-        />
-      )}
+      {result && <StructureResult result={result} input={selectedFile?.name ?? 'the image'} />}
 
       {error && (
         <Card className="border-destructive">

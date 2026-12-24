@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { ImageToStructureForm } from '@/components/forms/ImageToStructureForm'
-import { apiClient, ApiError } from '@/lib/api'
+import { apiClient, ApiError, type StructureResponse } from '@/lib/api'
 
 // Mock the API client
 vi.mock('@/lib/api', () => ({
@@ -27,6 +27,14 @@ const mockCreateObjectURL = vi.fn(() => 'blob:test-url')
 const mockRevokeObjectURL = vi.fn()
 global.URL.createObjectURL = mockCreateObjectURL
 global.URL.revokeObjectURL = mockRevokeObjectURL
+
+const ethanol: StructureResponse = {
+  smiles: 'CCO',
+  inchikey: 'LFQSCWFLJHTTHZ-UHFFFAOYSA-N',
+  svg: '<svg xmlns="http://www.w3.org/2000/svg"/>',
+  warnings: [],
+  source: 'ml',
+}
 
 describe('ImageToStructureForm', () => {
   const user = userEvent.setup()
@@ -135,8 +143,7 @@ describe('ImageToStructureForm', () => {
   })
 
   it('submits form and displays result on success', async () => {
-    const mockResponse = { smiles: 'CCO', source: 'ml' as const }
-    vi.mocked(apiClient.imageToStructure).mockResolvedValueOnce(mockResponse)
+    vi.mocked(apiClient.imageToStructure).mockResolvedValueOnce(ethanol)
 
     render(<ImageToStructureForm />)
 
@@ -151,6 +158,7 @@ describe('ImageToStructureForm', () => {
     await waitFor(() => {
       expect(screen.getByText('CCO')).toBeInTheDocument()
       expect(screen.getByText('ML Model')).toBeInTheDocument()
+      expect(screen.getByRole('img', { name: /Drawing of molecule.png/ })).toBeInTheDocument()
     })
 
     expect(apiClient.imageToStructure).toHaveBeenCalledWith(file)
@@ -158,7 +166,7 @@ describe('ImageToStructureForm', () => {
 
   it('shows loading state during submission', async () => {
     vi.mocked(apiClient.imageToStructure).mockImplementation(
-      () => new Promise((resolve) => setTimeout(() => resolve({ smiles: 'CC', source: 'ml' }), 100))
+      () => new Promise((resolve) => setTimeout(() => resolve(ethanol), 100))
     )
 
     render(<ImageToStructureForm />)

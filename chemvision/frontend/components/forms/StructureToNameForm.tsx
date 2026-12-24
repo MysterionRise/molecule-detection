@@ -56,7 +56,7 @@ export function StructureToNameForm() {
         <CardHeader>
           <CardTitle>Structure to IUPAC Name</CardTitle>
           <CardDescription>
-            Enter a SMILES notation to get the corresponding IUPAC chemical name
+            Enter a SMILES notation to get a chemical name. Not available yet.
           </CardDescription>
         </CardHeader>
         <CardContent>

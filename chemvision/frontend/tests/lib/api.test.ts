@@ -30,12 +30,16 @@ afterEach(() => {
 
 describe('requests', () => {
   it('posts the name as JSON and returns the structure', async () => {
-    fetchMock.mockResolvedValue(reply({ smiles: 'CC(C)CC', source: 'demo' }))
+    const structure = {
+      smiles: 'CCC(C)C',
+      inchikey: 'QWTDNUCVQCZILF-UHFFFAOYSA-N',
+      svg: '<svg/>',
+      warnings: [],
+      source: 'tool',
+    }
+    fetchMock.mockResolvedValue(reply(structure))
 
-    await expect(apiClient.nameToStructure('isopentane')).resolves.toEqual({
-      smiles: 'CC(C)CC',
-      source: 'demo',
-    })
+    await expect(apiClient.nameToStructure('isopentane')).resolves.toEqual(structure)
 
     const [url, init] = fetchMock.mock.calls[0]
     expect(url).toBe('http://localhost:8000/api/name-to-structure')
@@ -71,7 +75,7 @@ describe('requests', () => {
 
   it('uses NEXT_PUBLIC_API_URL when it is set', async () => {
     vi.stubEnv('NEXT_PUBLIC_API_URL', 'https://api.example.com')
-    fetchMock.mockResolvedValue(reply({ smiles: 'C', source: 'demo' }))
+    fetchMock.mockResolvedValue(reply({ smiles: 'C', source: 'tool' }))
 
     await apiClient.nameToStructure('methane')
 

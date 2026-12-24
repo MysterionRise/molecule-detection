@@ -15,8 +15,17 @@ describe('Home Page', () => {
     expect(screen.getByText('Structure → Name')).toBeInTheDocument()
   })
 
-  it('shows Phase 1 POC message in footer', () => {
+  it('opens on the conversion that works', () => {
     render(<Home />)
-    expect(screen.getByText(/Phase 1 POC/)).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Name → Structure' })).toHaveAttribute(
+      'aria-selected',
+      'true'
+    )
+    expect(screen.getByLabelText('Chemical Name')).toBeInTheDocument()
+  })
+
+  it('says which conversions work', () => {
+    render(<Home />)
+    expect(screen.getByText(/Name → Structure works/)).toBeInTheDocument()
   })
 })
