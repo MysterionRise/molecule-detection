@@ -66,7 +66,7 @@ We take security vulnerabilities seriously. If you discover a security issue, pl
 - **Input Validation**: Pydantic v2 with strict type coercion
 - **Error Handling**: No sensitive information in error responses
 - **Correlation IDs**: Request tracing without exposing internals
-- **Isolated Name Engine**: Names are read in a child process with a time, memory and size limit
+- **Isolated Name Engine**: Names are read in a child process, with a limit on time, on the size of the molecule and on the memory of Java
 
 ## Security Best Practices for Contributors
 

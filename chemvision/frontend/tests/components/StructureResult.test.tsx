@@ -43,6 +43,13 @@ describe('StructureResult', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
+  it('names the molecule it shows, because the form may hold another name', () => {
+    render(<StructureResult result={ethanol} input="ethanol" />)
+    expect(screen.getByText('You entered:', { exact: false })).toHaveTextContent(
+      'You entered: ethanol'
+    )
+  })
+
   it('leaves the InChIKey out when there is none', () => {
     render(<StructureResult result={{ ...ethanol, inchikey: null }} input="poly(ethylene)" />)
     expect(screen.queryByText(/InChIKey/)).not.toBeInTheDocument()

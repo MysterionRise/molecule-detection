@@ -14,6 +14,15 @@ MAX_ATOMS = 500
 DRAWING_WIDTH = 480
 DRAWING_HEIGHT = 320
 
+# RDKit's own colours for these elements are too pale to read on white. By atomic number, as RGB
+ATOM_COLORS = {
+    8: (0.85, 0.0, 0.0),
+    9: (0.0, 0.45, 0.45),
+    15: (0.7, 0.3, 0.0),
+    16: (0.5, 0.42, 0.0),
+    17: (0.0, 0.5, 0.0),
+}
+
 RDLogger.DisableLog("rdApp.*")  # type: ignore[attr-defined]
 
 
@@ -52,8 +61,12 @@ def describe(smiles: str) -> Structure:
 
 def _draw(molecule: Chem.Mol) -> str:
     drawer = rdMolDraw2D.MolDraw2DSVG(DRAWING_WIDTH, DRAWING_HEIGHT)
+    options = drawer.drawOptions()
     # R/S and E/Z labels, so the drawing can be compared with the name
-    drawer.drawOptions().addStereoAnnotation = True  # type: ignore[assignment]
+    options.addStereoAnnotation = True  # type: ignore[assignment]
+    # Do not circle atoms that are close together: in red, the marks look like part of the molecule
+    options.flagCloseContactsDist = -1  # type: ignore[assignment]
+    options.updateAtomPalette(ATOM_COLORS)
     rdMolDraw2D.PrepareAndDrawMolecule(drawer, molecule)
     drawer.FinishDrawing()
     return drawer.GetDrawingText()

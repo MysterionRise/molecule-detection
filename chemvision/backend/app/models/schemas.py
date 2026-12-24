@@ -29,7 +29,7 @@ class NameToStructureRequest(BaseModel):
     name: str = Field(
         description="Chemical name",
         min_length=1,
-        max_length=500,
+        max_length=1000,
         examples=["isopentane", "3,4-dimethylhexane"],
     )
 

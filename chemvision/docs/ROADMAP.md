@@ -38,7 +38,7 @@ familiar-benchmark results on fresh samples. The ESOL and newer-source figures w
 
 Two limits shape the design:
 
-- **Wrong answers can look confident, so the user must see a drawing.** About 1.4% of the PubChem names gave a different molecule with no warning. On the newer image sources, 53% of answers came back unflagged and 91% of those had the right atoms and bonds.
+- **Wrong answers can look confident, so the user must see a drawing.** 1.6% of the PubChem names gave a different molecule with no warning. On the newer image sources, 53% of answers came back unflagged and 91% of those had the right atoms and bonds.
 - **PubChem names are computer-generated.** They show that OPSIN reads well-formed names. They say little about what people type.
 
 ## Sessions
@@ -94,7 +94,7 @@ You can stop after session 2, 4 or 7 and still have something complete. Prototyp
 
 - Let the user crop before sending. Show the upload and the drawn answer side by side, with editable SMILES.
 - Warn about repeat brackets such as (CH2)n: MolScribe can drop them without a flag (4 cases seen).
-- Make upload work from the keyboard. Add browser tests for all three tabs.
+- Make upload work from the keyboard, and keep the focus on the button while a conversion runs. Add browser tests for all three tabs.
 
 **Done when** a user can fix a wrong reading without leaving the page, and the browser tests pass in CI.
 

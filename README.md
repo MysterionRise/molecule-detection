@@ -8,7 +8,7 @@ A web app that converts between a picture of a molecule, its structure ([SMILES]
 
 An early version. **Name to structure works** for systematic (IUPAC) names, such as the example below, and shows a drawing of every result. Many everyday and trade names are not supported yet. The other two conversions answer "not available yet".
 
-On 3,000 computer-generated names from PubChem, 97.9% gave exactly the right molecule. About 1.4% gave a different one without a warning, so check the drawing.
+On 3,000 computer-generated names from PubChem, 97.9% gave exactly the right molecule. 1.6% gave a different one without a warning, so check the drawing.
 
 The [roadmap](chemvision/docs/ROADMAP.md) explains what comes next, and why we plan to use existing open-source engines.
 

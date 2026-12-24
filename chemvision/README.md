@@ -14,11 +14,11 @@
 - **Name → Structure**: Convert a chemical name to a drawing, SMILES and InChIKey
 - **Structure → Name** (planned): Generate a chemical name from SMILES notation
 - **Image → Structure** (planned): Read a molecule from a picture
-- Copy or download every result
+- Copy or download the SMILES or the name
 
 ## How good are the answers?
 
-[OPSIN](https://github.com/dan2097/opsin) reads the names. On 3,000 computer-generated names from PubChem, 97.9% gave exactly the right molecule, including its stereochemistry. About 1.4% gave a different molecule without a warning, which is why every result comes with a drawing to check. The backend tests repeat this measurement.
+[OPSIN](https://github.com/dan2097/opsin) reads the names. On 3,000 computer-generated names from PubChem, 97.9% gave exactly the right molecule, including its stereochemistry. 1.6% gave a different molecule without a warning, which is why every result comes with a drawing to check. The other 0.5% gave no result. The backend tests fail if fewer than 97% are exact.
 
 Names that people type are harder. Many everyday and trade names, such as aspirin, are not supported yet.
 
@@ -74,7 +74,7 @@ If a name has no result, the response is a 422 with one of these codes in `detai
 |---|---|
 | `NAME_NOT_RECOGNIZED` | The name could not be read |
 | `INVALID_STRUCTURE` | The name was read, but the result is not a valid molecule |
-| `STRUCTURE_TOO_LARGE` | The molecule has more than 500 atoms |
+| `STRUCTURE_TOO_LARGE` | The molecule has more than 500 atoms, not counting most hydrogen atoms |
 | `NAME_TOO_COMPLEX` | Reading took longer than 2 seconds |
 
 A 503 with `ENGINE_UNAVAILABLE` means that the problem is on our side.

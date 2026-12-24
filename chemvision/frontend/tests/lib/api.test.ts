@@ -173,10 +173,13 @@ describe('errors', () => {
     expect(error.correlationId).toBe('unknown')
   })
 
-  it('passes network failures through', async () => {
+  it('says so when the server cannot be reached', async () => {
     fetchMock.mockRejectedValue(new TypeError('Failed to fetch'))
 
-    await expect(apiClient.nameToStructure('x')).rejects.toThrow('Failed to fetch')
+    const error = await failure(apiClient.nameToStructure('x'))
+
+    expect(error.message).toMatch(/Cannot reach the server/)
+    expect(error).toMatchObject({ errorCode: 'NETWORK_ERROR', statusCode: 0 })
   })
 
   it('gives up after 30 seconds', async () => {
@@ -191,7 +194,7 @@ describe('errors', () => {
     )
 
     const request = apiClient.nameToStructure('x')
-    const outcome = expect(request).rejects.toThrow('Aborted')
+    const outcome = expect(request).rejects.toMatchObject({ errorCode: 'TIMEOUT' })
 
     await vi.advanceTimersByTimeAsync(29_999)
     expect(fetchMock.mock.calls[0][1].signal.aborted).toBe(false)

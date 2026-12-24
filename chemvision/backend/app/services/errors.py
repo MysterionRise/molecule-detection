@@ -41,7 +41,10 @@ class StructureTooLargeError(ConversionError):
 
     status_code = 422
     error_code = "STRUCTURE_TOO_LARGE"
-    message = "This molecule is too large to draw."
+    message = (
+        "This molecule is too large to draw. "
+        "The limit is 500 atoms, not counting most hydrogen atoms."
+    )
 
 
 class NameTooComplexError(ConversionError):

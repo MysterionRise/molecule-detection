@@ -4,7 +4,7 @@ import { TriangleAlert } from 'lucide-react'
 
 interface StructureResultProps {
   result: StructureResponse
-  /** What the user converted, for the drawing's description. */
+  /** What the user converted. Shown, because the form may hold something else by now. */
   input: string
 }
 
@@ -21,6 +21,10 @@ export function StructureResult({ result, input }: StructureResultProps) {
       source={result.source}
       type="smiles"
     >
+      <p className="break-words text-sm text-green-900">
+        You entered: <strong>{input}</strong>
+      </p>
+
       {result.warnings.length > 0 && (
         <div
           role="alert"

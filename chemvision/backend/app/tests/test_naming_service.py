@@ -12,6 +12,7 @@ from pathlib import Path
 import pytest
 from rdkit import Chem
 
+from app.models.schemas import NameToStructureRequest
 from app.services import naming
 from app.services.errors import (
     ConversionError,
@@ -85,10 +86,23 @@ class TestNameToStructure:
         assert result.inchikey is None
         assert "<svg" in result.svg
 
-    def test_ambiguous_name_gets_one_plain_warning(self) -> None:
-        result = naming.name_to_structure("dichlorobenzene")
-        assert len(result.warnings) == 1
-        assert result.warnings[0].startswith("This name can mean more than one molecule.")
+    def test_ambiguous_name_gets_plain_warnings(self) -> None:
+        """OPSIN repeats itself here: it warns once for each of the groups."""
+        assert naming.name_to_structure("dichlorobenzene").warnings == [
+            "This name can mean more than one molecule. The drawing shows only one of them.",
+            'The name does not say where to attach "chloro".',
+        ]
+
+    @pytest.mark.parametrize(
+        ("name", "gas"),
+        [("oxygen", "dioxygen"), ("Nitrogen", "dinitrogen"), ("iodine", "diiodine")],
+    )
+    def test_element_that_people_know_as_a_gas_or_solid(self, name: str, gas: str) -> None:
+        warnings = naming.name_to_structure(name).warnings
+        assert len(warnings) == 1
+        assert gas in warnings[0]
+        assert naming.name_to_structure(gas).warnings == []
+        assert naming.name_to_structure("helium").warnings == []
 
     @pytest.mark.parametrize(
         "name", ["not a chemical", "aspirin", "   ", "甲苯", "\N{TEST TUBE}", "[" * 500, "a\0b"]
@@ -126,8 +140,9 @@ class TestAccuracy:
             exact = 0
             try:
                 for row in share:
+                    name = NameToStructureRequest(name=row["name"]).name
                     try:
-                        result = naming.name_to_structure(row["name"], engine)
+                        result = naming.name_to_structure(name, engine)
                     except ConversionError:
                         continue
                     assert "<svg" in result.svg

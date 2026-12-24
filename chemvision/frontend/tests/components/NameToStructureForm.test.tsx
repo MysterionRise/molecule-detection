@@ -138,6 +138,21 @@ describe('NameToStructureForm', () => {
     await user.type(input, '-2-ol')
 
     expect(screen.getByRole('img', { name: /Drawing of isopentane,/ })).toBeInTheDocument()
+    expect(screen.getByText(/You entered:/)).toHaveTextContent(/isopentane$/)
+  })
+
+  it('announces the result in a live region that was there before', async () => {
+    vi.mocked(apiClient.nameToStructure).mockResolvedValueOnce(isopentane)
+    render(<NameToStructureForm />)
+    const status = screen.getByRole('status')
+    expect(status).toBeEmptyDOMElement()
+
+    await user.type(screen.getByLabelText(/Chemical Name/i), 'isopentane')
+    await user.click(screen.getByRole('button', { name: /Show structure/i }))
+
+    await waitFor(() => {
+      expect(status).toHaveTextContent('Found a structure for isopentane: CCC(C)C')
+    })
   })
 
   it('clears previous result when submitting new request', async () => {

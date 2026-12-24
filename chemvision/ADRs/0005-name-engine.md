@@ -20,7 +20,7 @@ lines and reads JSON lines back (`app/services/opsin.py`).
 
 - The process starts with the server, because starting takes 1 to 9 seconds. It then stays, and handles one name at a time.
 - A name gets 2 seconds (`NAME_TIMEOUT_SECONDS`). After that, the process is killed and the next name starts a new one. A crash is handled the same way.
-- Molecules of more than 500 atoms are refused before drawing.
+- Molecules of more than 500 atoms, not counting most hydrogen atoms, are refused before drawing.
 - Endpoints wait in a thread, so the server keeps answering other requests.
 - Java, the OPSIN jar and RDKit come from PyPI (`jdk4py`, `py2opsin`, `rdkit`), locked in `uv.lock`. Nobody has to install Java.
 
@@ -30,7 +30,7 @@ engine does not work.
 **The only change to a name is its spacing.** Lower case looks harmless, but it makes OPSIN read
 `2-fluoro-N-pentan-2-ylacetamide` as a different molecule without a warning.
 
-**The user always sees a drawing**, because about 1.4% of the PubChem names gave a different molecule with no warning.
+**The user always sees a drawing**, because 1.6% of the PubChem names gave a different molecule with no warning.
 
 ## Alternatives considered
 

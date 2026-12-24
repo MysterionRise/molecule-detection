@@ -13,7 +13,7 @@ import { apiClient, ApiError, type StructureResponse } from '@/lib/api'
 import { Loader2 } from 'lucide-react'
 
 const formSchema = z.object({
-  name: z.string().min(1, 'Please enter a chemical name').max(500, 'Name is too long'),
+  name: z.string().min(1, 'Please enter a chemical name').max(1000, 'Name is too long'),
 })
 
 type FormData = z.infer<typeof formSchema>
@@ -87,6 +87,11 @@ export function NameToStructureForm() {
           </form>
         </CardContent>
       </Card>
+
+      {/* Always in the page, because screen readers miss a live region that arrives with its text. */}
+      <p role="status" className="sr-only">
+        {converted && `Found a structure for ${converted.name}: ${converted.result.smiles}`}
+      </p>
 
       {converted && <StructureResult result={converted.result} input={converted.name} />}
 

@@ -15,6 +15,18 @@ from app.services.opsin import OpsinEngine
 
 engine = OpsinEngine(timeout=settings.name_timeout_seconds)
 
+_UNPLACED_GROUP = re.compile(r"Connection of (.+) to .+")
+
+# "Oxygen" is read as one atom, while most people mean the gas
+_PAIRED_ELEMENTS = {
+    "[N]": "dinitrogen",
+    "[O]": "dioxygen",
+    "[F]": "difluorine",
+    "[Cl]": "dichlorine",
+    "[Br]": "dibromine",
+    "[I]": "diiodine",
+}
+
 
 def clean_name(name: str) -> str:
     """Fix the spacing of a name, and nothing else.
@@ -38,7 +50,7 @@ def name_to_structure(name: str, engine: OpsinEngine = engine) -> StructureRespo
                 smiles=reply["smiles"],
                 inchikey=reply["inchikey"],
                 svg=reply["svg"],
-                warnings=_explain(reply["warnings"]),
+                warnings=_explain(reply["smiles"], reply["warnings"]),
                 source="tool",
             )
         case "invalid":
@@ -49,17 +61,29 @@ def name_to_structure(name: str, engine: OpsinEngine = engine) -> StructureRespo
             raise NameNotRecognizedError(details={"reason": reply.get("reason")})
 
 
-def _explain(warnings: list[Any]) -> list[str]:
-    """Put OPSIN's warnings into plain words, with one sentence for each kind."""
-    unclear = list(dict.fromkeys(text for kind, text in warnings if kind == "APPEARS_AMBIGUOUS"))
-    other = list(dict.fromkeys(text for kind, text in warnings if kind != "APPEARS_AMBIGUOUS"))
+def _explain(smiles: str, opsin_warnings: list[Any]) -> list[str]:
+    """Say in plain words why this result needs a careful look."""
     explained = []
-    if unclear:
+    if smiles in _PAIRED_ELEMENTS:
         explained.append(
-            "This name can mean more than one molecule. The drawing shows only one of them. "
-            f"Unclear: {'; '.join(unclear[:3])}."
+            "This is a single atom. The element normally comes as two atoms bonded together. "
+            f'To see that, enter "{_PAIRED_ELEMENTS[smiles]}".'
         )
-    return explained + other
+
+    texts = list(
+        dict.fromkeys(text for kind, text in opsin_warnings if kind == "APPEARS_AMBIGUOUS")
+    )
+    if texts:
+        explained.append(
+            "This name can mean more than one molecule. The drawing shows only one of them."
+        )
+        groups = [match[1] for text in texts if (match := _UNPLACED_GROUP.fullmatch(text))]
+        if groups:
+            quoted = ", ".join(f'"{group}"' for group in dict.fromkeys(groups))
+            explained.append(f"The name does not say where to attach {quoted}.")
+
+    others = [text for kind, text in opsin_warnings if kind != "APPEARS_AMBIGUOUS"]
+    return explained + list(dict.fromkeys(others))
 
 
 def smiles_to_name(smiles: str) -> str:
