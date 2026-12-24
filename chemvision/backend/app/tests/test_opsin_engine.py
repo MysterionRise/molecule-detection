@@ -78,6 +78,32 @@ def test_crash_is_reported_and_the_next_name_works(make_engine: EngineFactory) -
     assert engine.convert("b")["name"] == "b"
 
 
+def test_time_limit_hit_just_as_the_answer_arrives(
+    make_engine: EngineFactory, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The answer still counts, and the killed worker must not spoil the next name."""
+
+    class LateTimer:
+        """Fires at the last possible moment: when it is cancelled, after the reply was read."""
+
+        def __init__(self, interval: float, function: Callable[[], None]) -> None:
+            self.cancel = function
+
+        def start(self) -> None:
+            pass
+
+        def join(self) -> None:
+            pass
+
+    engine = make_engine()
+    for number in range(10):
+        engine.warm_up()
+        with monkeypatch.context() as patched:
+            patched.setattr("app.services.opsin.threading.Timer", LateTimer)
+            assert engine.convert(f"late {number}")["name"] == f"late {number}"
+        assert engine.convert(f"next {number}")["name"] == f"next {number}"
+
+
 def test_worker_that_died_while_idle_is_replaced(make_engine: EngineFactory) -> None:
     engine = make_engine()
     pid = engine.convert("a")["pid"]
