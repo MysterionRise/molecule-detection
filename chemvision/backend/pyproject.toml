@@ -1,26 +1,24 @@
 [build-system]
-requires = ["setuptools>=68.0", "wheel"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "chemvision-backend"
 version = "0.1.0"
 description = "ChemVision backend API for molecular structure recognition and naming"
-readme = "README.md"
 requires-python = ">=3.11"
-license = {text = "MIT"}
+license = "MIT"
 authors = [
     {name = "ChemVision Contributors"}
 ]
 
 dependencies = [
-    "fastapi>=0.109.0",
+    "fastapi>=0.118.0",
     "uvicorn[standard]>=0.27.0",
     "pydantic>=2.5.0",
     "pydantic-settings>=2.1.0",
     "python-multipart>=0.0.6",
     "structlog>=24.1.0",
-    "python-json-logger>=2.0.7",
     "slowapi>=0.1.9",
 ]
 
@@ -33,6 +31,7 @@ dev = [
     "ruff>=0.1.9",
     "mypy>=1.8.0",
     "bandit[toml]>=1.7.7",
+    "pip-audit>=2.10.1",
 ]
 
 [tool.setuptools.packages.find]
@@ -93,14 +92,7 @@ ignore = [
 [tool.mypy]
 python_version = "3.11"
 strict = true
-warn_return_any = true
-warn_unused_configs = true
-disallow_untyped_defs = true
 plugins = ["pydantic.mypy"]
-
-[[tool.mypy.overrides]]
-module = "tests.*"
-disallow_untyped_defs = false
 
 [tool.bandit]
 exclude_dirs = ["app/tests"]

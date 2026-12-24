@@ -1,0 +1,11 @@
+[
+  {"name": "isopentane", "smiles": "CC(C)CC", "source": "README demo"},
+  {"name": "3-Ethyl-2,4-dimethylpentane-2,3,4-triol", "smiles": "CCC(O)(C(C)(C)O)C(C)(C)O", "source": "root README and its PNG"},
+  {"name": "n-hexane", "smiles": "CCCCCC", "source": "SimpleTest.java"},
+  {"name": "3,4-dimethylhexane", "smiles": "CCC(C)C(C)CC", "source": "SimpleTest.java"},
+  {"name": "4,4,7-trimethyl-6-propyldecane", "smiles": "CCCC(C)C(CCC)CC(C)(C)CCC", "source": "SimpleTest.java"},
+  {"name": "2,4,4,7-tetramethyl-5-(2-methylpentan-3-yl)nonane", "smiles": "CCC(C)CC(C(CC)C(C)C)C(C)(C)CC(C)C", "source": "SimpleTest.java"},
+  {"name": "6-(buta-1,3-dien-2-yl)deca-1,8-diyne", "smiles": "CC#CCC(CCCC#C)C(=C)C=C", "source": "SimpleTest.java"},
+  {"name": "5-(propan-2-ylidene)deca-1,8-diyne", "smiles": "CC#CCCC(CCC#C)=C(C)C", "source": "SimpleTest.java"},
+  {"name": "4-(propan-2-yl)heptane", "smiles": "CCCC(CCC)C(C)C", "source": "SimpleTest.java"}
+]

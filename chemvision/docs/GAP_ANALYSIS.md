@@ -1,5 +1,10 @@
 # ChemVision Gap Analysis Report
 
+> **Historical document.** Some items marked "Resolved" were not: the API client tests were never committed, and
+> the security workflow and Dependabot config sat in a folder that GitHub ignores. Both were fixed in December 2026.
+> Paths, versions and test counts below are from the time of writing. For the current state see the
+> [roadmap](ROADMAP.md) and [CI.md](../../.github/CI.md).
+
 ## Executive Summary
 
 This document details the comprehensive gap analysis performed to elevate ChemVision from POC to enterprise-grade quality. The primary focus areas were **testing depth** and **functional correctness**.

@@ -148,9 +148,7 @@ export function ImageToStructureForm() {
                     <Upload className="h-12 w-12 text-muted-foreground" />
                     <div>
                       <p className="text-sm font-medium">Drop image here or click to upload</p>
-                      <p className="text-xs text-muted-foreground mt-1">
-                        PNG or JPEG, max 10MB
-                      </p>
+                      <p className="text-xs text-muted-foreground mt-1">PNG or JPEG, max 10MB</p>
                     </div>
                   </label>
                 </div>
@@ -169,6 +167,8 @@ export function ImageToStructureForm() {
                   <div className="flex items-center gap-4">
                     <div className="relative h-32 w-32 bg-white rounded border flex items-center justify-center overflow-hidden">
                       {preview ? (
+                        // next/image cannot optimise a data: URL
+                        // eslint-disable-next-line @next/next/no-img-element
                         <img
                           src={preview}
                           alt="Preview"

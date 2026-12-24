@@ -6,6 +6,24 @@
 
 ---
 
+## Status on 2026-12-23
+
+Everything not listed here is fixed. The descriptions and line numbers below are from February 2026.
+
+| Bug | State |
+|---|---|
+| 03 Upload read before the size check | Memory use is fixed, but the server still receives the whole file before refusing it |
+| 05 Rate limiting | Only image uploads are limited |
+| 08 Error formats | The backend still sends several formats. The frontend reads all but the 429 one |
+| 17 `NEXT_PUBLIC_API_URL` baked in at build time | Open |
+| 20 Default tab shows a feature that does not work | Open, part of session 2 in the [roadmap](ROADMAP.md) |
+| 21 `LOG_LEVEL` ignored | Open |
+| 22 API docs public in every environment | Open. Probably fine for an open-source demo |
+| 23 No security headers | Open, needed before any public hosting |
+| 24 `allow_credentials` not needed | Open |
+
+---
+
 ## Test Execution Summary
 
 | Suite | Result | Details |

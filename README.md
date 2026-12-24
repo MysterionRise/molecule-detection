@@ -1,22 +1,49 @@
-## Problems to solve:
+# molecule-detection
 
-### Visual detection of chemical graph
+A web app that converts between a picture of a molecule, its structure ([SMILES](https://en.wikipedia.org/wiki/Simplified_Molecular_Input_Line_Entry_System)) and its IUPAC name. The app is called ChemVision and lives in [`chemvision/`](chemvision/README.md).
 
-How to detect molecule based on it's graph or visual representation
+[![CI](https://github.com/MysterionRise/molecule-detection/actions/workflows/ci.yml/badge.svg)](https://github.com/MysterionRise/molecule-detection/actions/workflows/ci.yml)
 
-Imagine you have a picture like this:
+## Status
 
-![alt text](chemical-graph-and-adjacency-matrix-of-the-isopentane.png "Isopentane visual graph")
+An early demo. The interface and the API are in place, but only one conversion works: the name `isopentane` gives `CC(C)CC`. Everything else answers "not yet implemented", including the example below.
 
-### IUPAC name to structure and structure to name
+The [roadmap](chemvision/docs/ROADMAP.md) explains what comes next, and why we plan to use existing open-source engines.
 
-How to detect molecule based on it's IUPAC name and convert it
+## Run it
 
-Imagine you have a name like this:
+You need Docker.
 
-`3-Ethyl-2,4-dimethylpentane-2,3,4-triol` and you convert it to graph representation like this:
+```bash
+cd chemvision
+make dev
+```
 
-![alt_text](3-Ethyl-2,4-dimethylpentane-2,3,4-triol.png "3-Ethyl-2,4-dimethylpentane-2,3,4-triol")
+Then open <http://localhost:3000>. The API is on <http://localhost:8000>, with its documentation at <http://localhost:8000/docs>. To run it without Docker, see the [ChemVision README](chemvision/README.md).
 
-Also, you would need to have ability to convert structure back to IUPAC name as well
+## Problems to solve
 
+### Picture to structure
+
+Read a drawing like this one and work out which molecule it shows:
+
+![Isopentane drawn as a graph, next to its adjacency matrix](chemical-graph-and-adjacency-matrix-of-the-isopentane.png "Isopentane")
+
+### Name to structure, and back
+
+Turn a name like `3-Ethyl-2,4-dimethylpentane-2,3,4-triol` into its structure:
+
+![Structure of 3-Ethyl-2,4-dimethylpentane-2,3,4-triol](3-Ethyl-2,4-dimethylpentane-2,3,4-triol.png "3-Ethyl-2,4-dimethylpentane-2,3,4-triol")
+
+The reverse should work too: give it a structure and get the IUPAC name.
+
+## What is where
+
+| Folder | What it holds |
+|---|---|
+| [`chemvision/`](chemvision/README.md) | The app: FastAPI backend, Next.js frontend, Docker setup and docs |
+| `structure2name/` | An unfinished Java attempt at naming structures from 2021. Its tests list useful example molecules |
+
+## License
+
+[MIT](LICENSE)

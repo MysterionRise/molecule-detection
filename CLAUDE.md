@@ -9,45 +9,49 @@ ChemVision is a web application for molecular structure recognition and chemical
 - **Name → Structure**: Convert IUPAC chemical names to SMILES
 - **Structure → Name**: Generate IUPAC names from SMILES
 
-Currently in Phase 1 (POC) - only "isopentane" → "CC(C)CC" works as a demo; other operations return HTTP 501.
+Early demo: only the name "isopentane" → "CC(C)CC" works; everything else returns HTTP 501. The plan, split into sessions, is in `chemvision/docs/ROADMAP.md`.
 
 ## Repository Structure
 
 ```
+.github/           # CI, security scans, Dependabot config, CI.md (GitHub reads only this folder)
+CLAUDE.md
+README.md
+.pre-commit-config.yaml
+structure2name/    # Unfinished Java prototype from 2021; its test names are still useful
 chemvision/
-├── frontend/      # Next.js 14 (App Router, TypeScript, Tailwind, shadcn/ui)
+├── frontend/      # Next.js 16 (App Router, React 19, TypeScript, Tailwind, shadcn/ui)
 ├── backend/       # FastAPI (Python 3.11+, Pydantic v2, structlog)
-├── ml/            # ML training code (placeholder for Phase 2+)
+├── ml/            # Empty placeholder
 ├── ops/           # Docker Compose configuration
-├── docs/          # Project documentation (GAP_ANALYSIS.md, etc.)
+├── docs/          # ROADMAP.md, spikes/ (prototypes and test samples), older reports
 ├── ADRs/          # Architecture Decision Records (0001–0004)
-├── .github/       # CI workflows, Dependabot config, CI.md
 └── SECURITY.md    # Security policy and vulnerability reporting
 ```
 
 ## Development Commands
 
-All commands run from `/chemvision/` directory:
+Needs [uv](https://docs.astral.sh/uv/), Node 24 with Corepack (pnpm's version is pinned in `frontend/package.json`) and Docker. All commands run from the `chemvision/` directory:
 
 ```bash
 make dev      # Start frontend (3000) + backend (8000) with Docker Compose
 make test     # Run all tests (backend pytest + frontend vitest)
-make lint     # Run all linters (ruff, mypy, eslint)
+make lint     # Run all linters (ruff check and format check, mypy, eslint)
 make fmt      # Format all code (ruff format, prettier)
 make build    # Build Docker images
 make clean    # Clean up containers and artifacts
-make install  # Install dependencies locally (pip + pnpm)
+make install  # Install the locked dependencies locally (uv + pnpm)
 ```
 
-Run `./ci-check.sh` before pushing to validate all CI checks locally. There is also `./run-tests.sh` for running tests specifically.
+Run `./ci-check.sh` before pushing to run the CI checks locally; it works from any folder and skips the image builds, with a message, if Docker is not running. `./run-tests.sh` does the same without Docker, and stops at the first failure.
 
 ### Running Tests Individually
 
 **Backend:**
 ```bash
 cd chemvision/backend
-pytest -v --cov=app --cov-report=term-missing
-pytest app/tests/test_convert_endpoints.py -v  # Single test file
+uv run --extra dev pytest
+uv run --extra dev pytest --no-cov app/tests/test_convert_endpoints.py  # Single test file
 ```
 
 **Frontend:**
@@ -55,13 +59,13 @@ pytest app/tests/test_convert_endpoints.py -v  # Single test file
 cd chemvision/frontend
 pnpm test        # Watch mode
 pnpm test --run  # Single run
-pnpm test:ui     # Vitest UI
+pnpm test:coverage  # Single run with the 80% coverage gate, as in CI
 ```
 
 ### Testing Standards
 
-- **Backend**: 80%+ coverage enforced via `pytest.ini` (currently 92%+). 8 test files covering endpoints, services, config, and error handling. Uses pytest-asyncio (`asyncio_mode = "auto"`).
-- **Frontend**: 80%+ coverage enforced via vitest thresholds (lines, branches, functions, statements). Tests cover all form components, ResultCard, API client, and main page. Uses @testing-library/react and jsdom.
+- **Backend**: 80%+ coverage enforced via `pyproject.toml`. Tests cover endpoints, services, config, and error handling. Uses pytest-asyncio (`asyncio_mode = "auto"`). The rate limiter is reset before every test.
+- **Frontend**: 80%+ coverage enforced by `pnpm test:coverage` (thresholds in `vitest.config.mts`). Tests cover all form components, ResultCard, tabs, API client, and main page. Uses @testing-library/react and jsdom.
 - **ADR 0004** (`ADRs/0004-testing-strategy.md`) documents the full testing strategy.
 
 ## Architecture
@@ -91,32 +95,39 @@ pnpm test:ui     # Vitest UI
 - `POST /api/image-to-structure` - Image → SMILES
 - `GET /health` - Health check
 
+Image uploads are limited to 10 requests a minute per client. The global 60-a-minute default is configured but not enforced.
+
 ### Error Response Format
-All errors follow this structure:
+The conversion endpoints wrap errors in `detail`:
 ```json
 {
-  "error_code": "NOT_IMPLEMENTED",
-  "message": "Human-readable description",
-  "details": null,
-  "correlation_id": "uuid"
+  "detail": {
+    "error_code": "NOT_IMPLEMENTED",
+    "message": "Human-readable description",
+    "details": null,
+    "correlation_id": "uuid"
+  }
 }
 ```
+Unhandled exceptions return the same fields without the `detail` wrapper. Validation errors (422) keep FastAPI's format, and 429 responses use slowapi's. `frontend/lib/api.ts` handles all of them except the 429, which shows a generic message.
 
 ## Code Quality Standards
 
 - **Backend**: 80%+ test coverage, strict mypy type checking (with Pydantic plugin), ruff linting
-- **Frontend**: ESLint (next/core-web-vitals + TypeScript + JSX a11y), Prettier formatting, strict TypeScript
-- **Pre-commit hooks**: Configured in `.pre-commit-config.yaml`
+- **Frontend**: ESLint flat config (next/core-web-vitals + TypeScript + JSX a11y), Prettier formatting, strict TypeScript
+- **Pre-commit hooks**: Configured in the root `.pre-commit-config.yaml`; install with `uv tool install pre-commit`, then `pre-commit install`
+- **Lockfiles**: `backend/uv.lock` and `frontend/pnpm-lock.yaml`. After changing `pyproject.toml`, run `uv lock`, or CI and the Docker build will fail
 
 ## Security
 
 - **SECURITY.md**: Vulnerability reporting procedures and security measures
+- **`.github/workflows/security.yml`**: Runs the scans below on every pull request, on pushes to `master` and `claude/**`, and weekly. Findings fail the run
 - **Bandit**: SAST scanning for Python code
 - **detect-secrets**: Pre-commit hook with `.secrets.baseline`
 - **Dependency auditing**: `pip-audit` (Python) and `pnpm audit` (Node.js)
-- **Trivy**: Container image scanning
-- **Docker**: Non-root user in backend container
-- **Dependabot**: Weekly updates for pip, npm, Docker, and GitHub Actions (`.github/dependabot.yml`)
+- **Trivy**: Scans both images for high and critical flaws that have a fix
+- **Docker**: Both production images run as a non-root user, without pip, npm or yarn
+- **Dependabot**: Weekly updates for uv, npm, Docker, and GitHub Actions (`.github/dependabot.yml`)
 
 ## Key Configuration Files
 
@@ -124,11 +135,14 @@ All errors follow this structure:
 - `chemvision/ADRs/` - Architecture Decision Records (0001–0004)
 - `chemvision/ops/docker-compose.yml` - Local development setup
 - `.github/workflows/ci.yml` - CI pipeline definition
+- `.github/workflows/security.yml` - Security scans
 - `.github/CI.md` - Detailed CI workflow documentation
+- `.github/CODEOWNERS` - Code ownership rules
 - `chemvision/commitlint.config.js` - Conventional commits enforcement
 - `chemvision/CONTRIBUTING.md` - Contribution guidelines
 - `chemvision/SECURITY.md` - Security policy
 - `chemvision/CI-CHECKLIST.md` - CI verification checklist
-- `chemvision/CODEOWNERS` - Code ownership rules
 - `chemvision/.editorconfig` - Editor configuration
-- `chemvision/docs/GAP_ANALYSIS.md` - Architecture improvements documentation
+- `chemvision/docs/ROADMAP.md` - Goal, sessions and what was dropped
+- `chemvision/docs/QA_BUG_REPORT.md` - Bug list from February 2026, with what is fixed
+- `chemvision/docs/GAP_ANALYSIS.md` - Historical report; partly out of date

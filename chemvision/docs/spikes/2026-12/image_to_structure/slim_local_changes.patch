@@ -1,0 +1,54 @@
+
+--- x/interface.py
++++ x/interface.py
+@@ -24,7 +24,8 @@
+     return torch.from_numpy(((img.astype(np.float32) - MEAN) / STD).transpose(2, 0, 1).copy())
+ 
+ class MolScribe:
+-    def __init__(self, path):
++    def __init__(self, path, pad=5, min_conf=0.05, max_atoms=100):
++        self.pad, self.min_conf, self.max_atoms = pad, min_conf, max_atoms
+         with torch.serialization.safe_globals([argparse.Namespace]):
+             st = torch.load(path, map_location="cpu", weights_only=True, mmap=True)
+         a = st["args"]; a = vars(a) if isinstance(a, argparse.Namespace) else dict(a)
+@@ -42,13 +43,17 @@
+     @torch.inference_mode()
+     def predict_images(self, images, num_workers=1):
+         self.decoder.compute_confidence = True
+-        x = torch.stack([preprocess(i, self.args.input_size) for i in images])
++        x = torch.stack([preprocess(i, self.args.input_size, self.pad) for i in images])
+         f, h = self.encoder(x)
+         preds = self.decoder.decode(f, h)
++        for p in preds:  # garbage graphs make RDKit's MolToMolBlock run for minutes and use ~10 GB: skip them
++            c = p["chartok_coords"]
++            if p["overall_score"] < self.min_conf or len(c["symbols"]) > self.max_atoms:
++                c["symbols"], c["coords"], p["edges"] = [], [], []; p["rejected"] = True
+         cc = [p["chartok_coords"] for p in preds]
+         smi, mb, _ = convert_graph_to_smiles([c["coords"] for c in cc], [c["symbols"] for c in cc],
+                                              [p["edges"] for p in preds], images=images, num_workers=num_workers)
+-        return [dict(smiles=s, molfile=m, confidence=p["overall_score"], n_atoms=len(p["chartok_coords"]["symbols"]),
++        return [dict(smiles='<rejected>' if p.get('rejected') else s, molfile=m, confidence=p["overall_score"], n_atoms=len(p["chartok_coords"]["symbols"]),
+                      symbols=p["chartok_coords"]["symbols"],
+                      min_atom=min(p["chartok_coords"]["atom_scores"], default=None))
+                 for s, m, p in zip(smi, mb, preds)]
+
+--- x/model.py
++++ x/model.py
+@@ -199,7 +199,7 @@
+ 
+             dec_logits = self.output_layer(dec_out)  # [b, t, h] => [b, t, v]
+             dec_logits = dec_logits.squeeze(1)
+-            log_probs = F.log_softmax(dec_logits, dim=-1)
++            log_probs = F.log_softmax(dec_logits.float(), dim=-1)
+ 
+             if self.tokenizer.output_constraint:
+                 output_mask = [self.tokenizer.get_output_mask(id) for id in tgt.view(-1).tolist()]
+@@ -383,7 +383,7 @@
+                     hidden = dec_out[i][0].unsqueeze(0)  # 1 * len * dim
+                     indices = torch.LongTensor(predictions[i][atom_format]['indices']).unsqueeze(0)  # 1 * k
+                     pred = self.decoder['edges'](hidden, indices)  # k * k
+-                    prob = F.softmax(pred['edges'].squeeze(0).permute(1, 2, 0), dim=2).tolist()  # k * k * 7
++                    prob = F.softmax(pred['edges'].float().squeeze(0).permute(1, 2, 0), dim=2).tolist()  # k * k * 7
+                     edge_pred, edge_score = get_edge_prediction(prob)
+                     predictions[i]['edges'] = edge_pred
+                     if self.compute_confidence:

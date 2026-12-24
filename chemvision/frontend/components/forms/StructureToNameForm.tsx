@@ -87,12 +87,7 @@ export function StructureToNameForm() {
       </Card>
 
       {result && (
-        <ResultCard
-          title="IUPAC Name"
-          result={result.name}
-          source={result.source}
-          type="name"
-        />
+        <ResultCard title="IUPAC Name" result={result.name} source={result.source} type="name" />
       )}
 
       {error && (

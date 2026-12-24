@@ -1,0 +1,58 @@
+version: 2
+updates:
+  # Python dependencies (pyproject.toml and uv.lock)
+  - package-ecosystem: "uv"
+    directory: "/chemvision/backend"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    # Wait a week before taking a new release; security updates are not delayed
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "chore(deps)"
+    groups:
+      python-minor-and-patch:
+        update-types: ["minor", "patch"]
+
+  # Node.js dependencies
+  - package-ecosystem: "npm"
+    directory: "/chemvision/frontend"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "chore(deps)"
+    groups:
+      node-minor-and-patch:
+        update-types: ["minor", "patch"]
+
+  # Docker base images
+  - package-ecosystem: "docker"
+    directories:
+      - "/chemvision/backend"
+      - "/chemvision/frontend"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    # New runtimes are a deliberate step: ci.yml has to move too, and Node 25+ has no corepack
+    ignore:
+      - dependency-name: "node"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "python"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+    commit-message:
+      prefix: "chore(deps)"
+
+  # GitHub Actions
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    commit-message:
+      prefix: "chore(deps)"

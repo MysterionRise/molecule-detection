@@ -5,6 +5,8 @@
 
 set -e  # Exit on error
 
+cd "$(dirname "$0")"
+
 echo "======================================"
 echo "ChemVision Test Suite"
 echo "======================================"
@@ -22,19 +24,19 @@ echo "--------------------------------------"
 cd backend
 
 echo "→ Installing backend dependencies..."
-pip install -q -e ".[dev]" 2>&1 | tail -5
+uv sync --quiet --locked --extra dev
 
 echo "→ Running ruff (lint)..."
-ruff check .
+uv run --no-sync ruff check .
 
 echo "→ Running ruff (format check)..."
-ruff format --check .
+uv run --no-sync ruff format --check .
 
 echo "→ Running mypy (type check)..."
-mypy app
+uv run --no-sync mypy app
 
 echo "→ Running pytest with coverage..."
-python -m pytest -v --cov=app --cov-report=term-missing
+uv run --no-sync pytest
 
 echo -e "${GREEN}✓ Backend tests passed!${NC}"
 echo ""
@@ -45,13 +47,13 @@ echo -e "${BLUE}Running Frontend Tests...${NC}"
 echo "--------------------------------------"
 
 echo "→ Installing frontend dependencies..."
-pnpm install --silent 2>&1 | tail -5
+pnpm install --frozen-lockfile --silent
 
 echo "→ Running ESLint..."
 pnpm lint
 
 echo "→ Running vitest..."
-pnpm test --run
+pnpm test:coverage
 
 echo "→ Building production bundle..."
 pnpm build
@@ -66,5 +68,5 @@ echo "======================================"
 echo ""
 echo "Coverage reports:"
 echo "  Backend:  backend/htmlcov/index.html"
-echo "  Frontend: Run 'pnpm test:ui' in frontend/"
+echo "  Frontend: frontend/coverage/index.html"
 echo ""

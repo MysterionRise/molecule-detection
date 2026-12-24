@@ -6,8 +6,8 @@ Thank you for your interest in contributing to ChemVision! This document provide
 
 ### Prerequisites
 
-- Python 3.11+
-- Node.js 20+ with pnpm
+- Python 3.11+ and [uv](https://docs.astral.sh/uv/getting-started/installation/)
+- Node.js 24 (run `corepack enable` once to get the right pnpm version)
 - Docker and Docker Compose
 - Git
 
@@ -15,30 +15,22 @@ Thank you for your interest in contributing to ChemVision! This document provide
 
 1. **Clone the repository**
    ```bash
-   git clone <repository-url>
-   cd chemvision
+   git clone https://github.com/MysterionRise/molecule-detection.git
+   cd molecule-detection/chemvision
    ```
 
-2. **Install backend dependencies**
+2. **Install the dependencies**
    ```bash
-   cd backend
-   pip install -e ".[dev]"
+   make install
    ```
 
-3. **Install frontend dependencies**
+3. **Install the pre-commit hooks**
    ```bash
-   cd frontend
-   pnpm install
-   ```
-
-4. **Install pre-commit hooks**
-   ```bash
-   pip install pre-commit
+   uv tool install pre-commit
    pre-commit install
-   pre-commit install --hook-type commit-msg
    ```
 
-5. **Start development servers**
+4. **Start development servers**
    ```bash
    make dev
    ```
@@ -52,7 +44,7 @@ All code changes must maintain or improve test coverage:
 - **Backend**: Minimum 80% coverage (enforced)
   ```bash
   cd backend
-  pytest -v --cov=app --cov-fail-under=80
+  uv run --extra dev pytest
   ```
 
 - **Frontend**: Minimum 80% coverage (enforced)
@@ -123,9 +115,9 @@ We use [Conventional Commits](https://www.conventionalcommits.org/) format:
 ```bash
 feat(api): add image-to-structure endpoint
 fix(frontend): correct validation error display
-docs: update API documentation
+docs: update api documentation
 test(backend): add naming service unit tests
-security: add non-root Docker user
+security: add non-root docker user
 ```
 
 ### Rules
@@ -206,9 +198,9 @@ chemvision/
 
 Major architectural decisions are documented in `ADRs/`. Read these before making significant changes:
 
-- `0001-project-structure.md`
-- `0002-frontend-framework.md`
-- `0003-backend-framework.md`
+- `0001-architecture.md`
+- `0002-frontend-stack-choice.md`
+- `0003-backend-api-shape.md`
 - `0004-testing-strategy.md`
 
 ## Getting Help

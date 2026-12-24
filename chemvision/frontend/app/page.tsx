@@ -17,8 +17,8 @@ export default function Home() {
             <h1 className="text-4xl font-bold text-slate-900">ChemVision</h1>
           </div>
           <p className="text-lg text-slate-600 max-w-2xl mx-auto">
-            Convert between molecular structure images, SMILES notation, and IUPAC chemical
-            names using advanced recognition and translation.
+            Convert between molecular structure images, SMILES notation, and IUPAC chemical names
+            using advanced recognition and translation.
           </p>
         </div>
 
@@ -45,9 +45,7 @@ export default function Home() {
 
         {/* Footer */}
         <footer className="mt-12 text-center text-sm text-slate-500">
-          <p>
-            Phase 1 POC • Demo: Try &quot;isopentane&quot; for name-to-structure conversion
-          </p>
+          <p>Phase 1 POC • Demo: Try &quot;isopentane&quot; for name-to-structure conversion</p>
         </footer>
       </div>
     </main>

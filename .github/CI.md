@@ -1,171 +1,41 @@
-# Continuous Integration (CI) Workflow
+# Continuous integration
 
-This document describes the GitHub Actions CI workflow for ChemVision.
+Two workflows run on GitHub Actions: on every push to `master`, `main`, `develop` and `claude/**`, on pull requests to the first three, and by hand from the Actions tab. Packages come from the lockfiles, so a run rarely breaks without a change in this repository. What can still move is the base images, the runner, the actions' own releases and the list of known vulnerabilities.
 
-## Workflow Overview
+## CI (`workflows/ci.yml`)
 
-The CI workflow runs on every push to `main` or `develop` branches, and on all pull requests targeting these branches.
+| Job | What it checks |
+|---|---|
+| Backend Tests | `ruff` lint and format, `mypy` in strict mode, `pytest` with at least 80% coverage, on Python 3.11 |
+| Frontend Tests | ESLint, Vitest with at least 80% coverage, production build with type checking, on Node 24 |
+| Docker Build | Builds both production images, requests a page from each and waits until Docker reports them healthy. Then runs `make dev` and requests a page from ports 3000 and 8000 |
 
-**Workflow file**: `.github/workflows/ci.yml`
+## Security Scans (`workflows/security.yml`)
 
-## Jobs
+Also runs every Monday.
 
-### 1. Backend Tests (Python 3.11)
+| Job | What it checks |
+|---|---|
+| Python Security Scan | Bandit on the backend code, `pip-audit` on `uv.lock` |
+| Node.js Security Scan | `pnpm audit` on `pnpm-lock.yaml`, high and critical only |
+| Container Security Scan | Trivy on both production images, high and critical flaws that already have a fix |
 
-**Duration**: ~2-3 minutes
+Any finding fails the run. A failure without a code change usually means that a new vulnerability was published:
 
-**Steps**:
-1. Checkout code
-2. Set up Python 3.11 with pip caching
-3. Install backend dependencies
-4. Run ruff linter
-5. Run ruff format checker
-6. Run mypy type checker
-7. Run pytest with coverage
-8. Upload coverage to Codecov
+- **Python or Node.js:** update the package with `uv lock --upgrade-package NAME` or `pnpm update NAME`.
+- **Container:** re-run the job first, because the base image may have been fixed since. If that does not help, the package comes from the `FROM` image in the Dockerfile.
 
-**Requirements**:
-- All linting rules must pass
-- Code must be properly formatted
-- No type errors
-- All tests must pass
-- Coverage reports generated
+Trivy is pinned by digest, because its release tags were hijacked in March 2026 ([advisory](https://github.com/aquasecurity/trivy/security/advisories/GHSA-69fq-xp46-6x23)). Dependabot does not update that line, so raise it by hand now and then.
 
-### 2. Frontend Tests (Node 20)
+## Dependabot (`dependabot.yml`)
 
-**Duration**: ~3-4 minutes
+Opens weekly pull requests for Python, Node.js, Docker images and GitHub Actions, with minor and patch updates of packages grouped. It leaves new Node majors and new Python versions to us, because `ci.yml` and the Dockerfiles have to move together. It starts once the file is on `master`.
 
-**Steps**:
-1. Checkout code
-2. Enable Corepack for pnpm
-3. Set up Node.js 20 with pnpm caching
-4. Install frontend dependencies
-5. Run ESLint
-6. Run Vitest tests
-7. Build production bundle
-
-**Requirements**:
-- All ESLint rules must pass (warnings are ok)
-- All tests must pass
-- Production build must succeed
-
-### 3. Docker Build
-
-**Duration**: ~2-3 minutes
-
-**Steps**:
-1. Checkout code
-2. Set up Docker Buildx
-3. Build backend Docker image (no push)
-4. Build frontend Docker image (no push)
-
-**Requirements**:
-- Both images must build successfully
-- Uses GitHub Actions cache for faster builds
-
-## Local CI Simulation
-
-Run the full CI workflow locally before pushing:
+## Running the checks locally
 
 ```bash
 cd chemvision
 ./ci-check.sh
 ```
 
-This script runs the same checks as GitHub Actions.
-
-## CI Status
-
-### Current Test Results
-
-**Backend**:
-- ✅ 11 tests passing
-- ✅ 85% code coverage
-- ✅ No type errors
-- ✅ All linting rules pass
-
-**Frontend**:
-- ✅ 3 tests passing
-- ✅ Build succeeds
-- ✅ ESLint passes (1 warning acceptable)
-
-**Docker**:
-- ✅ Backend image builds
-- ✅ Frontend image builds
-
-## Troubleshooting
-
-### Common CI Failures
-
-**Backend**:
-
-1. **Import errors**: Make sure all dependencies are in `pyproject.toml`
-2. **Type errors**: Run `mypy app` locally first
-3. **Linting errors**: Run `ruff check .` and `ruff format .`
-4. **Test failures**: Run `pytest -v` locally
-
-**Frontend**:
-
-1. **Module not found**: Run `pnpm install` to ensure dependencies are up to date
-2. **ESLint errors**: Run `pnpm lint` locally
-3. **Test failures**: Run `pnpm test` locally
-4. **Build errors**: Run `pnpm build` locally
-
-**Docker**:
-
-1. **Build context errors**: Ensure Dockerfiles have correct paths
-2. **Dependency errors**: Check that base images are available
-
-### Debugging Failed Workflows
-
-1. Check the GitHub Actions logs for the specific failure
-2. Look for the red ❌ next to the failing step
-3. Run the same command locally to reproduce
-4. Fix the issue and push again
-
-## Branch Protection
-
-Once enabled, the following rules apply:
-
-- All CI checks must pass before merging
-- At least one approval required
-- Branch must be up to date with base branch
-
-## Coverage Reporting
-
-Coverage reports are uploaded to Codecov after successful test runs.
-
-**View coverage**:
-- Backend: Codecov badge in README (when enabled)
-- Local: `backend/htmlcov/index.html`
-
-## Performance
-
-**Typical CI run times**:
-- Backend job: 2-3 minutes
-- Frontend job: 3-4 minutes
-- Docker job: 2-3 minutes
-- **Total**: ~5-7 minutes (runs in parallel)
-
-## Caching Strategy
-
-To speed up CI runs, we cache:
-
-1. **Python dependencies**: Via `setup-python` action with `cache: 'pip'`
-2. **Node modules**: Via `setup-node` action with `cache: 'pnpm'`
-3. **Docker layers**: Via GitHub Actions cache (`type=gha`)
-
-## Manual Workflow Dispatch
-
-The workflow can be manually triggered from the GitHub Actions tab.
-
-## Future Improvements
-
-Planned enhancements:
-
-- [ ] E2E tests with Playwright
-- [ ] Performance benchmarks
-- [ ] Security scanning (Bandit, npm audit)
-- [ ] Dependency updates (Dependabot)
-- [ ] Deploy previews for PRs
-- [ ] Automated releases
+It runs the same commands as the CI workflow, except for starting the containers. If Docker is not running, it says so and skips the image builds.
