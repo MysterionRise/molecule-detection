@@ -33,10 +33,14 @@ export function NameToStructureForm() {
     resolver: zodResolver(formSchema),
   })
 
-  const onSubmit = async (data: FormData) => {
-    setIsLoading(true)
+  const clearResult = () => {
     setError(null)
     setConverted(null)
+  }
+
+  const onSubmit = async (data: FormData) => {
+    setIsLoading(true)
+    clearResult()
 
     try {
       const response = await apiClient.nameToStructure(data.name)
@@ -63,7 +67,7 @@ export function NameToStructureForm() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+          <form onSubmit={handleSubmit(onSubmit, clearResult)} className="space-y-4">
             <div className="space-y-2">
               <Label htmlFor="name">Chemical Name</Label>
               <Input

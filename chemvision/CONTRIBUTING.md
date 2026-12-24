@@ -202,6 +202,7 @@ Major architectural decisions are documented in `ADRs/`. Read these before makin
 - `0002-frontend-stack-choice.md`
 - `0003-backend-api-shape.md`
 - `0004-testing-strategy.md`
+- `0005-name-engine.md`
 
 ## Getting Help
 

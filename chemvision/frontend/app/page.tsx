@@ -43,7 +43,7 @@ export default function Home() {
         </Tabs>
 
         {/* Footer */}
-        <footer className="mt-12 text-center text-sm text-slate-500">
+        <footer className="mt-12 text-center text-sm text-slate-600">
           <p>Early version: Name → Structure works, the other two are on their way.</p>
         </footer>
       </div>

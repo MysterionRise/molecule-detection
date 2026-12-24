@@ -94,7 +94,8 @@ class OpsinEngine:
         except (OSError, EngineUnavailableError) as e:
             logger.error("opsin_start_failed", error=repr(e))
             raise EngineUnavailableError() from e
-        if reply is None or reply["status"] != "ready":
+        # The time limit can end the process just as it reports to be ready
+        if reply is None or reply["status"] != "ready" or self._process is None:
             self._discard()
             logger.error("opsin_start_failed", reply=reply)
             raise EngineUnavailableError()

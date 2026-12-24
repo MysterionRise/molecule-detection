@@ -141,6 +141,22 @@ describe('NameToStructureForm', () => {
     expect(screen.getByText(/You entered:/)).toHaveTextContent(/isopentane$/)
   })
 
+  it('removes the old error when the next name is not valid', async () => {
+    vi.mocked(apiClient.nameToStructure).mockRejectedValueOnce(
+      new ApiError('This name could not be read.', 'NAME_NOT_RECOGNIZED', 'id', 422)
+    )
+    render(<NameToStructureForm />)
+    await user.type(screen.getByLabelText(/Chemical Name/i), 'abc')
+    await user.click(screen.getByRole('button', { name: /Show structure/i }))
+    expect(await screen.findByText('This name could not be read.')).toBeInTheDocument()
+
+    await user.clear(screen.getByLabelText(/Chemical Name/i))
+    await user.click(screen.getByRole('button', { name: /Show structure/i }))
+
+    expect(await screen.findByText('Please enter a chemical name')).toBeInTheDocument()
+    expect(screen.queryByText('This name could not be read.')).not.toBeInTheDocument()
+  })
+
   it('announces the result in a live region that was there before', async () => {
     vi.mocked(apiClient.nameToStructure).mockResolvedValueOnce(isopentane)
     render(<NameToStructureForm />)

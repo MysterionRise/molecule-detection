@@ -7,12 +7,14 @@ and it holds Python's global lock while it works.
 from dataclasses import dataclass
 
 from rdkit import Chem, RDLogger
+from rdkit.Chem import rdCIPLabeler
 from rdkit.Chem.Draw import rdMolDraw2D
 
 # Drawing takes 0.3 s at 500 atoms, 3 s at 1,000 and 23 s at 2,000
 MAX_ATOMS = 500
 DRAWING_WIDTH = 480
 DRAWING_HEIGHT = 320
+MAX_LABEL_STEPS = 250_000  # about 0.2 s
 
 # RDKit's own colours for these elements are too pale to read on white. By atomic number, as RGB
 ATOM_COLORS = {
@@ -59,7 +61,26 @@ def describe(smiles: str) -> Structure:
     )
 
 
+def is_chiral(smiles: str) -> bool:
+    """Find out if a molecule, as written, differs from its mirror image."""
+    molecule = Chem.MolFromSmiles(smiles)
+    if molecule is None:
+        return False
+    mirror_image = Chem.Mol(molecule)
+    for atom in mirror_image.GetAtoms():
+        atom.InvertChirality()
+    canonical = Chem.CanonSmiles(Chem.MolToSmiles(molecule))  # type: ignore[no-untyped-call]
+    mirrored = Chem.CanonSmiles(Chem.MolToSmiles(mirror_image))  # type: ignore[no-untyped-call]
+    return bool(canonical != mirrored)
+
+
 def _draw(molecule: Chem.Mol) -> str:
+    # RDKit's default labels are wrong for some molecules, such as all sulfoxides
+    try:
+        rdCIPLabeler.AssignCIPLabels(molecule, maxRecursiveIterations=MAX_LABEL_STEPS)
+    except RuntimeError:
+        pass  # too complex: this leaves the molecule without labels, not with wrong ones
+
     drawer = rdMolDraw2D.MolDraw2DSVG(DRAWING_WIDTH, DRAWING_HEIGHT)
     options = drawer.drawOptions()
     # R/S and E/Z labels, so the drawing can be compared with the name
@@ -67,6 +88,9 @@ def _draw(molecule: Chem.Mol) -> str:
     # Do not circle atoms that are close together: in red, the marks look like part of the molecule
     options.flagCloseContactsDist = -1  # type: ignore[assignment]
     options.updateAtomPalette(ATOM_COLORS)
+    # The water molecules of a hydrate overlap if their letters are large
+    if sum(len(fragment) == 1 for fragment in Chem.GetMolFrags(molecule)) > 2:
+        options.maxFontSize = 16  # type: ignore[assignment]
     rdMolDraw2D.PrepareAndDrawMolecule(drawer, molecule)
     drawer.FinishDrawing()
     return drawer.GetDrawingText()

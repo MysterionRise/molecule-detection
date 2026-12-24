@@ -96,12 +96,16 @@ class TestNameToStructure:
     @pytest.mark.parametrize(
         ("name", "warning"),
         [
-            ("rac-(1R,2S)-2-methylcyclohexan-1-ol", "a mix of two mirror-image molecules"),
-            ("(1RS,2SR)-2-methylcyclohexan-1-ol", "a mix of two mirror-image molecules"),
-            ("(+-)-butan-2-ol", "a mix of two mirror-image molecules"),
-            ("DL-alanine", "a mix of two mirror-image molecules"),
-            ("rel-(1R,2S)-2-methylcyclohexan-1-ol", "does not say which of two mirror-image"),
-            ("(+)-butan-2-ol", "This term was ignored: (+)-"),
+            ("rac-(1R,2S)-2-methylcyclohexan-1-ol", "means a mix of molecules"),
+            ("(1RS,2SR)-2-methylcyclohexan-1-ol", "means a mix of molecules"),
+            ("(+-)-butan-2-ol", "means a mix of molecules"),
+            ("DL-alanine", "means a mix of molecules"),
+            ("DL-lactic acid", "means a mix of molecules"),
+            ("rac-camphor", "means a mix of molecules"),
+            ("rel-(1R,2S)-2-methylcyclohexan-1-ol", "does not say which one it means"),
+            ("trans-2-methylcyclohexan-1-ol", "does not say which one it means"),
+            ("(R)-1,1'-binaphthalene-2,2'-diol", "in which direction the molecule is twisted"),
+            ("(+)-butan-2-ol", 'The "(+)-" in this name was ignored'),
         ],
     )
     def test_stereochemistry_that_smiles_cannot_show(self, name: str, warning: str) -> None:
@@ -110,8 +114,23 @@ class TestNameToStructure:
         assert len(warnings) == 1
         assert warning in warnings[0]
 
-    def test_specific_stereochemistry_gets_no_warning(self) -> None:
-        assert naming.name_to_structure("(1R,2S)-2-methylcyclohexan-1-ol").warnings == []
+    @pytest.mark.parametrize(
+        "name",
+        [
+            "(1R,2S)-2-methylcyclohexan-1-ol",
+            "cis-1,2-dibromocyclohexane",
+            "trans-but-2-ene",
+            "trans-4-hydroxy-L-proline",
+            "1,1'-binaphthalene-2,2'-diol",
+        ],
+    )
+    def test_nothing_unshown_gets_no_warning(self, name: str) -> None:
+        assert naming.name_to_structure(name).warnings == []
+
+    @pytest.mark.parametrize("name", ["methylhexane", "methoxyphenol"])
+    def test_word_stem_is_not_quoted_as_a_group(self, name: str) -> None:
+        """OPSIN reports "meth" for both of them."""
+        assert len(naming.name_to_structure(name).warnings) == 1
 
     @pytest.mark.parametrize(
         ("name", "gas"),

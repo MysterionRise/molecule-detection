@@ -14,7 +14,8 @@ from app.services.opsin import OpsinEngine
 
 engine = OpsinEngine(timeout=settings.name_timeout_seconds)
 
-_UNPLACED_GROUP = re.compile(r"Connection of (.+) to .+")
+# Only whole group names, such as "chloro". OPSIN also reports stems, such as "meth" for methoxy
+_UNPLACED_GROUP = re.compile(r"Connection of (.+(?:o|y|yl)) to .+")
 
 # "Oxygen" is read as one atom, while most people mean the gas
 _PAIRED_ELEMENTS = {
@@ -82,16 +83,26 @@ def _explain(smiles: str, engine_warnings: list[list[str]]) -> list[str]:
             explained.append(f"The name does not say where to attach {quoted}.")
     if texts.pop("RACEMIC", []):
         explained.append(
-            "This name means a mix of two mirror-image molecules. "
-            "The drawing and the SMILES do not show that: they may show only one of the two."
+            "This name means a mix of molecules that differ only in how their atoms are arranged "
+            "in space, such as mirror images. The drawing, the SMILES and the InChIKey do not show "
+            "that: they may stand for only one of them."
         )
-        texts.pop("STEREOCHEMISTRY_IGNORED", None)  # the (+-) in the name, which is now explained
     if texts.pop("RELATIVE", []):
         explained.append(
-            "This name does not say which of two mirror-image molecules it means. "
-            "The drawing and the SMILES may show only one of the two."
+            "This name fits molecules that are mirror images, and does not say which one it means. "
+            "The drawing, the SMILES and the InChIKey may stand for only one of them."
         )
-    # OPSIN's own words: so far only "Optical rotation cannot be ... This term was ignored: (+)-"
+    if texts.pop("AXIAL", []):
+        explained.append(
+            "This name also says in which direction the molecule is twisted. The drawing, the "
+            "SMILES and the InChIKey do not show that: they are the same for its mirror image."
+        )
+    for sign in dict.fromkeys(texts.pop("OPTICAL_ROTATION", [])):
+        explained.append(
+            f'The "{sign}" in this name was ignored, because it does not say how the atoms are '
+            "arranged. The drawing may show the other mirror image, or none in particular."
+        )
+    # Anything else in OPSIN's own words
     others = [text for kind_texts in texts.values() for text in kind_texts]
     return explained + list(dict.fromkeys(others))
 

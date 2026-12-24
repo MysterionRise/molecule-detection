@@ -4,10 +4,6 @@ import json
 import subprocess
 import sys
 
-import pytest
-
-from app.services.opsin_worker import _mirror_images
-
 
 def run_worker(setup: str, requests: str) -> subprocess.CompletedProcess[str]:
     """Run the worker with parts of it replaced."""
@@ -59,19 +55,3 @@ worker.convert = lambda opsin, name: time.sleep(60 if name == "slow" else 0) or 
 
     assert result.returncode == 1
     assert "Timeout" in result.stderr
-
-
-@pytest.mark.parametrize(
-    ("extended_smiles", "expected"),
-    [
-        ("CCO |$_AV:1;2;O$|", None),
-        ("CCO", None),
-        ("[*:1]CC[*:2] |$star_e;;;star_e$,$_AV:alpha;1;2;omega$,Sg:n:1,2::ht|", None),
-        ("C[C@H](CC)O |$_AV:1;2;3;4;O$,r|", "RACEMIC"),
-        ("C[C@H](CC)O |$_AV:1;2;3;4;O$,&1:1|", "RACEMIC"),
-        ("C[C@H](CC)O |$_AV:1;2;3;4;O$,o1:1|", "RELATIVE"),
-        ("CO |$_AV:r,;o1:$|", None),
-    ],
-)
-def test_mirror_images(extended_smiles: str, expected: str | None) -> None:
-    assert _mirror_images(extended_smiles) == expected

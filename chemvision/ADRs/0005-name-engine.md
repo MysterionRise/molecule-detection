@@ -32,7 +32,11 @@ engine does not work.
 `2-fluoro-N-pentan-2-ylacetamide` as a different molecule without a warning.
 
 **The API adds a warning when SMILES cannot show what the name says.** For `rac-` and `rel-` names, OPSIN's plain SMILES
-is one specific mirror image, the same as for a name without the prefix. Only its extended output tells them apart.
+is one specific mirror image, the same as for a name without the prefix. Only its extended output tells them apart. For
+other names, such as `trans-1,2-dibromocyclohexane`, OPSIN says nothing, so `stereo.py` looks at the name as well.
+
+**Labels in the drawing come from RDKit's newer labeller** (`rdCIPLabeler`). The default one prints the wrong R or S for
+some molecules, among them all sulfoxides we tried, although the molecule itself is right.
 
 **The user always sees a drawing**, because 1.6% of the PubChem names gave a different molecule with no warning.
 
@@ -49,3 +53,4 @@ is one specific mirror image, the same as for a name without the prefix. Only it
 - Names are read one after another. That is enough for ordinary names. Someone who sends slow names on purpose can keep the engine busy, so public hosting needs a rate limit on this endpoint first. A request waits up to 10 seconds for its turn, or longer when more than 40 are waiting.
 - RDKit lists Pillow as a dependency. We leave it out (`exclude-dependencies` in `pyproject.toml`), because we draw SVG and Pillow had a known flaw without a fix.
 - OPSIN and RDKit can change their answers between versions. `TestAccuracy` fails if fewer than 97% of the 3,000 names are exact.
+- Some gaps give no warning: a name such as `propanol`, which OPSIN reads as propan-1-ol, and `cis` or `trans` next to a part with its own R or S. A double bond that the name leaves open is drawn like a trans one, only without the (E) label.

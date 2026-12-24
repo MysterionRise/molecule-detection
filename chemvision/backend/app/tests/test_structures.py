@@ -4,12 +4,15 @@ import re
 from xml.etree import ElementTree
 
 import pytest
+from rdkit.Chem.Draw import rdMolDraw2D
 
+from app.services import structures
 from app.services.structures import (
     MAX_ATOMS,
     InvalidMoleculeError,
     TooManyAtomsError,
     describe,
+    is_chiral,
 )
 
 
@@ -26,9 +29,49 @@ def test_drawing_is_an_svg_image() -> None:
     assert len(root.findall("{http://www.w3.org/2000/svg}path")) > 5
 
 
-def test_drawing_labels_stereochemistry() -> None:
-    """The (R) or (S) label adds strokes that the flat molecule does not have."""
-    assert describe("CC[C@@H](C)O").svg.count("<path") > describe("CCC(C)O").svg.count("<path")
+@pytest.mark.parametrize(
+    ("smiles", "labels"),
+    [
+        ("CC[C@@H](C)O", ["R"]),
+        ("CCC(C)O", []),
+        ("C/C=C/C", ["E"]),
+        # RDKit's default labels are the opposite for these two
+        ("C#C[C@@H](O)c1ccccc1", ["R"]),
+        ("CC(C)(C)[S@@](N)=O", ["S"]),
+    ],
+)
+def test_stereochemistry_labels(
+    smiles: str, labels: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The labels are shapes in the real drawing. Here they are drawn as text, to read them."""
+    drawer = rdMolDraw2D.MolDraw2DSVG
+    monkeypatch.setattr(
+        rdMolDraw2D,
+        "MolDraw2DSVG",
+        lambda width, height: drawer(width, height, -1, -1, True),
+    )
+    text = "".join(re.findall(r"<text[^>]*>(.)</text>", describe(smiles).svg))
+    assert re.findall(r"\((\w)\)", text) == labels
+
+
+def test_labels_of_a_complex_molecule_are_left_out(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(structures, "MAX_LABEL_STEPS", 1)
+    assert "<svg" in describe("C#C[C@@H](O)c1ccccc1").svg
+
+
+@pytest.mark.parametrize(
+    ("smiles", "expected"),
+    [
+        ("CC[C@@H](C)O", True),
+        ("CCC(C)O", False),
+        ("C[C@H]([C@H](C)O)O", False),
+        ("C[C@@H]([C@H](C)O)O", True),
+        ("C/C=C/C", False),
+        ("not smiles", False),
+    ],
+)
+def test_is_chiral(smiles: str, expected: bool) -> None:
+    assert is_chiral(smiles) is expected
 
 
 def test_colors_are_readable_on_white() -> None:

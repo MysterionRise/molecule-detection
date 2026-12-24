@@ -10,7 +10,6 @@ import faulthandler
 import importlib.util
 import json
 import os
-import re
 import sys
 from collections.abc import Callable
 from dataclasses import asdict
@@ -20,6 +19,7 @@ from typing import Any, TextIO
 import jdk4py
 import jpype
 
+from app.services.stereo import find_unshown_stereo
 from app.services.structures import InvalidMoleculeError, TooManyAtomsError, describe
 
 # The parent stops slow work much earlier. This is for a worker whose parent was killed meanwhile
@@ -73,24 +73,15 @@ def convert(opsin: Any, name: str) -> dict[str, Any]:
     except TooManyAtomsError:
         return {"status": "too_large"}
 
-    warnings = [[str(w.getType()), w.getMessage()] for w in result.getWarnings()]
-    if (mirror_images := _mirror_images(result.getExtendedSmiles())) is not None:
-        warnings.append([mirror_images, ""])
-    return {"status": "ok", "warnings": warnings, **asdict(structure)}
-
-
-def _mirror_images(extended_smiles: str) -> str | None:
-    """Find out if the name stands for more than one mirror image. Plain SMILES cannot say this.
-
-    OPSIN writes it after the SMILES, for example "C[C@H](CC)O |$_AV:1;2;3;4;O$,r|".
-    """
-    extension = extended_smiles.partition(" |")[2].rstrip("|")
-    flags = re.sub(r"\$[^$]*\$", "", extension).split(",")  # without the atom labels
-    if any(flag == "r" or flag.startswith("&") for flag in flags):
-        return "RACEMIC"
-    if any(re.match(r"o\d+:", flag) for flag in flags):
-        return "RELATIVE"
-    return None
+    warnings = [(str(w.getType()), w.getMessage()) for w in result.getWarnings()]
+    unshown_stereo = find_unshown_stereo(
+        name,
+        result.getExtendedSmiles(),
+        ignored=[text for kind, text in warnings if kind == "STEREOCHEMISTRY_IGNORED"],
+        parse=lambda other_name: opsin.parseChemicalName(other_name).getSmiles(),
+    )
+    other_warnings = [[kind, text] for kind, text in warnings if kind != "STEREOCHEMISTRY_IGNORED"]
+    return {"status": "ok", "warnings": other_warnings + unshown_stereo, **asdict(structure)}
 
 
 def _take_over_stdout() -> TextIO:
