@@ -58,6 +58,7 @@ We follow the testing pyramid with emphasis on:
 **Files:**
 - `test_naming_service.py` - Names to structures with the real engine, including 3,000 PubChem names
 - `test_opsin_engine.py` - Time limits, crashes and restarts of the engine process
+- `test_opsin_worker.py` - The process itself, without Java
 - `test_structures.py` - Checking and drawing molecules
 - `test_ocsr_service.py` - Image recognition service
 - `test_config.py` - Configuration validation

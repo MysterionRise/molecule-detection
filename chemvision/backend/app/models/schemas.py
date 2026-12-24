@@ -22,6 +22,26 @@ class ErrorResponse(BaseModel):
     correlation_id: str = Field(description="Request correlation ID for tracking")
 
 
+class ErrorBody(BaseModel):
+    """How the conversion endpoints send an error."""
+
+    detail: ErrorResponse
+
+
+class InvalidRequestItem(BaseModel):
+    """One thing that is wrong with a request."""
+
+    type: str
+    loc: list[str | int] = Field(description="Where the problem is, such as body and name")
+    msg: str
+
+
+class InvalidRequestBody(BaseModel):
+    """Response to a request that does not fit the schema."""
+
+    detail: list[InvalidRequestItem]
+
+
 # Name to Structure
 class NameToStructureRequest(BaseModel):
     """Request to convert IUPAC name to SMILES."""

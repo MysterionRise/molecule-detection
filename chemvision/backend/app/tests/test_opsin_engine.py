@@ -20,14 +20,20 @@ FAKE_WORKER = """
 import json, os, sys, time
 print('{"status": "ready"}', flush=True)
 for line in sys.stdin:
-    name = json.loads(line)
+    request = json.loads(line)
+    name = request["name"]
+    if name == "noise":
+        print("[warning] something from Java", flush=True)
+    if name == "late":
+        print(json.dumps({"id": request["id"] - 1, "status": "ok", "name": "old"}), flush=True)
     if name == "hang":
         time.sleep(60)
     if name == "crash":
         os._exit(1)
     if name == "slow":
         time.sleep(0.5)
-    print(json.dumps({"status": "ok", "name": name, "pid": os.getpid()}), flush=True)
+    reply = {"id": request["id"], "status": "ok", "name": name, "pid": os.getpid()}
+    print(json.dumps(reply), flush=True)
 """
 
 EngineFactory = Callable[..., OpsinEngine]
@@ -118,14 +124,31 @@ def test_worker_that_died_while_idle_is_replaced(make_engine: EngineFactory) -> 
         "raise SystemExit('Java is missing')",
         'print(\'{"status": "broken"}\', flush=True); import time; time.sleep(60)',
         "import time; time.sleep(60)",
+        "print('noise', flush=True); print('{\"status\": \"ready\"}', flush=True); input()",
     ],
-    ids=["exits", "says it is broken", "never gets ready"],
+    ids=["exits", "says it is broken", "never gets ready", "prints something else first"],
 )
 def test_worker_that_does_not_start(make_engine: EngineFactory, script: str) -> None:
     engine = make_engine(script, startup_timeout=0.5)
     engine.warm_up()  # must not raise: the server has to start without the engine
     with pytest.raises(EngineUnavailableError):
         engine.convert("a")
+
+
+def test_missing_program_is_reported_as_unavailable() -> None:
+    engine = OpsinEngine(timeout=1, command=["/no/such/program"])
+    engine.warm_up()
+    with pytest.raises(EngineUnavailableError):
+        engine.convert("a")
+
+
+@pytest.mark.parametrize("name", ["noise", "late"])
+def test_stray_line_never_becomes_an_answer(make_engine: EngineFactory, name: str) -> None:
+    """One extra line would otherwise hand every later request the answer before its own."""
+    engine = make_engine()
+    with pytest.raises(EngineUnavailableError):
+        engine.convert(name)
+    assert [engine.convert(next_name)["name"] for next_name in "abc"] == ["a", "b", "c"]
 
 
 def test_busy_engine_gives_up_waiting(make_engine: EngineFactory) -> None:

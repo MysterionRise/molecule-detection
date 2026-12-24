@@ -11,7 +11,9 @@ from fastapi.concurrency import run_in_threadpool
 from app.core.config import settings
 from app.core.rate_limit import limiter
 from app.models.schemas import (
+    ErrorBody,
     ErrorResponse,
+    InvalidRequestBody,
     NameResponse,
     NameToStructureRequest,
     StructureResponse,
@@ -96,8 +98,11 @@ def _validate_image_magic_bytes(image_bytes: bytes) -> None:
     "/name-to-structure",
     response_model=StructureResponse,
     responses={
-        422: {"description": "The name could not be read, or the request is not valid"},
-        503: {"model": ErrorResponse, "description": "The name reader is not available"},
+        422: {
+            "model": ErrorBody | InvalidRequestBody,
+            "description": "The name has no result, or the request is not valid",
+        },
+        503: {"model": ErrorBody, "description": "The name reader is not available"},
     },
 )
 async def name_to_structure(request: NameToStructureRequest) -> StructureResponse:
@@ -121,7 +126,8 @@ async def name_to_structure(request: NameToStructureRequest) -> StructureRespons
     "/structure-to-name",
     response_model=NameResponse,
     responses={
-        501: {"model": ErrorResponse, "description": "Not implemented"},
+        422: {"model": InvalidRequestBody, "description": "The request is not valid"},
+        501: {"model": ErrorBody, "description": "Not available yet"},
     },
 )
 async def structure_to_name(request: StructureToNameRequest) -> NameResponse:
@@ -141,7 +147,8 @@ async def structure_to_name(request: StructureToNameRequest) -> NameResponse:
     "/image-to-structure",
     response_model=StructureResponse,
     responses={
-        501: {"model": ErrorResponse, "description": "Not implemented"},
+        422: {"model": InvalidRequestBody, "description": "The request is not valid"},
+        501: {"model": ErrorBody, "description": "Not available yet"},
     },
 )
 @limiter.limit("10/minute")

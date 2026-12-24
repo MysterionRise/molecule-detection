@@ -60,6 +60,7 @@ You can stop after session 2, 4 or 7 and still have something complete. Prototyp
 - OPSIN and RDKit share one long-lived child process with a 2 s limit and a restart. RDKit was meant to run in the server, but a 7-letter name (`diliane`, 2,000 atoms) takes it 23 s to draw. See [ADR 0005](../ADRs/0005-name-engine.md).
 - Molecules of more than 500 atoms are refused. That limit was not planned.
 - "This name has no result" (422) and "the engine does not work" (503) are separate errors.
+- Names that SMILES cannot fully express (`rac-`, `rel-`, `(+)-`) and names that fit several molecules come with a warning in plain words.
 - Only the spacing of a name is changed. A test covers a name that gives a wrong molecule in lower case.
 - The name tab is the first one, and every result has a drawing.
 

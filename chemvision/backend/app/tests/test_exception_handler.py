@@ -2,6 +2,7 @@
 
 from unittest.mock import patch
 
+import pytest
 from fastapi.testclient import TestClient
 
 
@@ -43,6 +44,25 @@ class TestGlobalExceptionHandler:
             assert "X-Correlation-ID" in response.headers
             data = response.json()
             assert data["detail"]["correlation_id"] is not None
+
+
+class TestInvalidRequests:
+    """Tests for requests that do not fit the schema."""
+
+    @pytest.mark.parametrize("name", ['"\\ud800"', "NaN", "null", "5", '""', f'"{"a" * 1001}"'])
+    def test_problem_is_explained_without_repeating_the_input(
+        self, client: TestClient, name: str
+    ) -> None:
+        """Test input that cannot be written back as JSON, among others."""
+        response = client.post(
+            "/api/name-to-structure",
+            content=f'{{"name": {name}}}',
+            headers={"Content-Type": "application/json"},
+        )
+        assert response.status_code == 422
+        (problem,) = response.json()["detail"]
+        assert problem.keys() == {"type", "loc", "msg"}
+        assert problem["loc"] == ["body", "name"]
 
 
 class TestCorrelationIdMiddleware:

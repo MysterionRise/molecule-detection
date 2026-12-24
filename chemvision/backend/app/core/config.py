@@ -32,6 +32,7 @@ class Settings(BaseSettings):
     name_timeout_seconds: float = Field(
         default=2.0,
         gt=0,
+        le=60,
         description="How long one name may take to read. Ordinary names take a few milliseconds",
     )
 

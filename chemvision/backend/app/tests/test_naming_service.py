@@ -94,6 +94,26 @@ class TestNameToStructure:
         ]
 
     @pytest.mark.parametrize(
+        ("name", "warning"),
+        [
+            ("rac-(1R,2S)-2-methylcyclohexan-1-ol", "a mix of two mirror-image molecules"),
+            ("(1RS,2SR)-2-methylcyclohexan-1-ol", "a mix of two mirror-image molecules"),
+            ("(+-)-butan-2-ol", "a mix of two mirror-image molecules"),
+            ("DL-alanine", "a mix of two mirror-image molecules"),
+            ("rel-(1R,2S)-2-methylcyclohexan-1-ol", "does not say which of two mirror-image"),
+            ("(+)-butan-2-ol", "This term was ignored: (+)-"),
+        ],
+    )
+    def test_stereochemistry_that_smiles_cannot_show(self, name: str, warning: str) -> None:
+        """Without the warning, these look the same as a name for one specific molecule."""
+        warnings = naming.name_to_structure(name).warnings
+        assert len(warnings) == 1
+        assert warning in warnings[0]
+
+    def test_specific_stereochemistry_gets_no_warning(self) -> None:
+        assert naming.name_to_structure("(1R,2S)-2-methylcyclohexan-1-ol").warnings == []
+
+    @pytest.mark.parametrize(
         ("name", "gas"),
         [("oxygen", "dioxygen"), ("Nitrogen", "dinitrogen"), ("iodine", "diiodine")],
     )

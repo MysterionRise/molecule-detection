@@ -1,23 +1,29 @@
 """Child process that turns names into structures with OPSIN and RDKit.
 
-Reads one name per line from stdin, as a JSON string, and writes one JSON object per line to stdout.
+Reads one request per line from stdin, as JSON, and writes one JSON reply per line to stdout. A reply
+carries the id of its request.
 It runs apart from the web server because a single name can hang or crash it. See opsin.py for the
 other side, and ADR 0005 for the reasons.
 """
 
+import faulthandler
 import importlib.util
 import json
 import os
+import re
 import sys
 from collections.abc import Callable
 from dataclasses import asdict
 from pathlib import Path
-from typing import Any
+from typing import Any, TextIO
 
 import jdk4py
 import jpype
 
 from app.services.structures import InvalidMoleculeError, TooManyAtomsError, describe
+
+# The parent stops slow work much earlier. This is for a worker whose parent was killed meanwhile
+MAX_SECONDS = 60.0
 
 JVM_OPTIONS = [
     "-Xmx128m",
@@ -68,29 +74,61 @@ def convert(opsin: Any, name: str) -> dict[str, Any]:
         return {"status": "too_large"}
 
     warnings = [[str(w.getType()), w.getMessage()] for w in result.getWarnings()]
+    if (mirror_images := _mirror_images(result.getExtendedSmiles())) is not None:
+        warnings.append([mirror_images, ""])
     return {"status": "ok", "warnings": warnings, **asdict(structure)}
 
 
-def serve(convert_name: Callable[[str], dict[str, Any]]) -> None:
-    """Answer names until the parent closes stdin."""
-    # Keep the real stdout for replies, and send whatever Java or RDKit print to stderr instead
+def _mirror_images(extended_smiles: str) -> str | None:
+    """Find out if the name stands for more than one mirror image. Plain SMILES cannot say this.
+
+    OPSIN writes it after the SMILES, for example "C[C@H](CC)O |$_AV:1;2;3;4;O$,r|".
+    """
+    extension = extended_smiles.partition(" |")[2].rstrip("|")
+    flags = re.sub(r"\$[^$]*\$", "", extension).split(",")  # without the atom labels
+    if any(flag == "r" or flag.startswith("&") for flag in flags):
+        return "RACEMIC"
+    if any(re.match(r"o\d+:", flag) for flag in flags):
+        return "RELATIVE"
+    return None
+
+
+def _take_over_stdout() -> TextIO:
+    """Return the real stdout, for replies only. Whatever else is printed goes to stderr from now on.
+
+    Java prints its own warnings to stdout, where the parent would take them for a reply.
+    """
     replies = os.fdopen(os.dup(sys.stdout.fileno()), "w", encoding="utf-8")
     os.dup2(sys.stderr.fileno(), sys.stdout.fileno())
+    return replies
+
+
+def serve(replies: TextIO, convert_name: Callable[[str], dict[str, Any]]) -> None:
+    """Answer requests until the parent closes stdin."""
+
+    def send(reply: dict[str, Any]) -> None:
+        replies.write(json.dumps(reply) + "\n")
+        replies.flush()
 
     # The first conversion is slow. It also proves that Java, OPSIN and RDKit all work
     ready = convert_name("ethanol")["status"] == "ok"
-    replies.write(json.dumps({"status": "ready" if ready else "broken"}) + "\n")
-    replies.flush()
+    faulthandler.cancel_dump_traceback_later()
+    send({"status": "ready" if ready else "broken"})
 
     for line in sys.stdin:
-        replies.write(json.dumps(convert_name(json.loads(line))) + "\n")
-        replies.flush()
+        request = json.loads(line)
+        faulthandler.dump_traceback_later(MAX_SECONDS, exit=True)
+        reply = convert_name(request["name"])
+        faulthandler.cancel_dump_traceback_later()
+        send({"id": request["id"], **reply})
 
 
 def main() -> None:
     """Start OPSIN and serve."""
+    replies = _take_over_stdout()  # before Java starts
+    faulthandler.dump_traceback_later(MAX_SECONDS, exit=True)
     opsin = _start_opsin()
-    serve(lambda name: convert(opsin, name))
+    serve(replies, lambda name: convert(opsin, name))
 
 
 if __name__ == "__main__":

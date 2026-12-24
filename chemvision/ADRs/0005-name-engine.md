@@ -22,6 +22,7 @@ lines and reads JSON lines back (`app/services/opsin.py`).
 - A name gets 2 seconds (`NAME_TIMEOUT_SECONDS`). After that, the process is killed and the next name starts a new one. A crash is handled the same way.
 - Molecules of more than 500 atoms, not counting most hydrogen atoms, are refused before drawing.
 - Endpoints wait in a thread, so the server keeps answering other requests.
+- Each request has a number, and its reply must carry the same one. After any unexpected line the process is replaced. Otherwise one stray line, such as a warning from Java, would hand every later request the answer before its own.
 - Java, the OPSIN jar and RDKit come from PyPI (`jdk4py`, `py2opsin`, `rdkit`), locked in `uv.lock`. Nobody has to install Java.
 
 **Errors say whose problem it is.** 422 means that this name has no result, and trying again will not help. 503 means that the
@@ -29,6 +30,9 @@ engine does not work.
 
 **The only change to a name is its spacing.** Lower case looks harmless, but it makes OPSIN read
 `2-fluoro-N-pentan-2-ylacetamide` as a different molecule without a warning.
+
+**The API adds a warning when SMILES cannot show what the name says.** For `rac-` and `rel-` names, OPSIN's plain SMILES
+is one specific mirror image, the same as for a name without the prefix. Only its extended output tells them apart.
 
 **The user always sees a drawing**, because 1.6% of the PubChem names gave a different molecule with no warning.
 
@@ -42,6 +46,6 @@ engine does not work.
 ## Consequences
 
 - The backend image grows by about 260 MB, and the child process uses about 190 MB of memory.
-- Names are read one after another. That is enough for ordinary names. Someone who sends slow names on purpose can keep the engine busy, so public hosting needs a rate limit on this endpoint first.
+- Names are read one after another. That is enough for ordinary names. Someone who sends slow names on purpose can keep the engine busy, so public hosting needs a rate limit on this endpoint first. A request waits up to 10 seconds for its turn, or longer when more than 40 are waiting.
 - RDKit lists Pillow as a dependency. We leave it out (`exclude-dependencies` in `pyproject.toml`), because we draw SVG and Pillow had a known flaw without a fix.
 - OPSIN and RDKit can change their answers between versions. `TestAccuracy` fails if fewer than 97% of the 3,000 names are exact.

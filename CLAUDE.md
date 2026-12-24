@@ -111,7 +111,7 @@ The conversion endpoints wrap errors in `detail`:
   }
 }
 ```
-Unhandled exceptions return the same fields without the `detail` wrapper. Validation errors (422) keep FastAPI's format, and 429 responses use slowapi's. `frontend/lib/api.ts` handles all of them except the 429, which shows a generic message.
+Unhandled exceptions return the same fields without the `detail` wrapper. Validation errors (422) use FastAPI's format without the repeated input, and 429 responses use slowapi's. `frontend/lib/api.ts` handles all of them except the 429, which shows a generic message.
 
 ## Code Quality Standards
 

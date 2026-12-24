@@ -1,7 +1,6 @@
 """Conversion between chemical names and structures."""
 
 import re
-from typing import Any
 
 from app.core.config import settings
 from app.models.schemas import StructureResponse
@@ -61,28 +60,39 @@ def name_to_structure(name: str, engine: OpsinEngine = engine) -> StructureRespo
             raise NameNotRecognizedError(details={"reason": reply.get("reason")})
 
 
-def _explain(smiles: str, opsin_warnings: list[Any]) -> list[str]:
+def _explain(smiles: str, engine_warnings: list[list[str]]) -> list[str]:
     """Say in plain words why this result needs a careful look."""
+    texts: dict[str, list[str]] = {}
+    for kind, text in engine_warnings:
+        texts.setdefault(kind, []).append(text)
+
     explained = []
     if smiles in _PAIRED_ELEMENTS:
         explained.append(
             "This is a single atom. The element normally comes as two atoms bonded together. "
             f'To see that, enter "{_PAIRED_ELEMENTS[smiles]}".'
         )
-
-    texts = list(
-        dict.fromkeys(text for kind, text in opsin_warnings if kind == "APPEARS_AMBIGUOUS")
-    )
-    if texts:
+    if unclear := texts.pop("APPEARS_AMBIGUOUS", []):
         explained.append(
             "This name can mean more than one molecule. The drawing shows only one of them."
         )
-        groups = [match[1] for text in texts if (match := _UNPLACED_GROUP.fullmatch(text))]
+        groups = [match[1] for text in unclear if (match := _UNPLACED_GROUP.fullmatch(text))]
         if groups:
             quoted = ", ".join(f'"{group}"' for group in dict.fromkeys(groups))
             explained.append(f"The name does not say where to attach {quoted}.")
-
-    others = [text for kind, text in opsin_warnings if kind != "APPEARS_AMBIGUOUS"]
+    if texts.pop("RACEMIC", []):
+        explained.append(
+            "This name means a mix of two mirror-image molecules. "
+            "The drawing and the SMILES do not show that: they may show only one of the two."
+        )
+        texts.pop("STEREOCHEMISTRY_IGNORED", None)  # the (+-) in the name, which is now explained
+    if texts.pop("RELATIVE", []):
+        explained.append(
+            "This name does not say which of two mirror-image molecules it means. "
+            "The drawing and the SMILES may show only one of the two."
+        )
+    # OPSIN's own words: so far only "Optical rotation cannot be ... This term was ignored: (+)-"
+    others = [text for kind_texts in texts.values() for text in kind_texts]
     return explained + list(dict.fromkeys(others))
 
 

@@ -1,5 +1,6 @@
 """Runs the OPSIN worker process: starts it, limits its time, and replaces it when it fails."""
 
+import itertools
 import json
 import subprocess  # nosec B404 - runs only the fixed command below
 import sys
@@ -34,6 +35,7 @@ class OpsinEngine:
         self._command = command
         self._lock = threading.Lock()
         self._process: subprocess.Popen[str] | None = None
+        self._request_ids = itertools.count(1)
 
     def warm_up(self) -> None:
         """Start the worker ahead of the first request. Failure is only logged: requests try again."""
@@ -62,7 +64,8 @@ class OpsinEngine:
             raise EngineUnavailableError()
         try:
             process = self._ensure_running()
-            reply = self._exchange(process, json.dumps(name), self._timeout)
+            request = {"id": next(self._request_ids), "name": name}
+            reply = self._exchange(process, request, self._timeout)
         finally:
             self._lock.release()
 
@@ -75,27 +78,36 @@ class OpsinEngine:
             return self._process
 
         logger.info("opsin_starting")
-        # Names are never part of the command: they reach the worker through stdin, as JSON.
-        # It gets its own session, so that Ctrl+C in a terminal reaches only the server
-        self._process = subprocess.Popen(  # nosec B603
-            self._command,
-            stdin=subprocess.PIPE,
-            stdout=subprocess.PIPE,
-            encoding="utf-8",
-            cwd=_BACKEND_ROOT,
-            start_new_session=True,
-        )
-        reply = self._exchange(self._process, None, self._startup_timeout)
-        if reply is None or reply.get("status") != "ready":
+        try:
+            # Names are never part of the command: they reach the worker through stdin, as JSON.
+            # It gets its own session, so that Ctrl+C in a terminal reaches only the server
+            self._process = subprocess.Popen(  # nosec B603
+                self._command,
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                encoding="utf-8",
+                errors="replace",
+                cwd=_BACKEND_ROOT,
+                start_new_session=True,
+            )
+            reply = self._exchange(self._process, None, self._startup_timeout)
+        except (OSError, EngineUnavailableError) as e:
+            logger.error("opsin_start_failed", error=repr(e))
+            raise EngineUnavailableError() from e
+        if reply is None or reply["status"] != "ready":
             self._discard()
-            logger.error("opsin_start_failed")
+            logger.error("opsin_start_failed", reply=reply)
             raise EngineUnavailableError()
         return self._process
 
     def _exchange(
-        self, process: subprocess.Popen[str], request: str | None, timeout: float
+        self, process: subprocess.Popen[str], request: dict[str, Any] | None, timeout: float
     ) -> dict[str, Any] | None:
-        """Send a line and wait for the reply. Returns None if the worker died or took too long."""
+        """Send a request and wait for its reply. Without a request, wait for the "ready" message.
+
+        Returns None if the worker died or took too long. After anything unexpected the worker is
+        thrown away: a late or stray line must never become the answer to the next request.
+        """
         assert process.stdin is not None and process.stdout is not None  # nosec B101
         expired = threading.Event()
 
@@ -107,7 +119,7 @@ class OpsinEngine:
         timer.start()
         try:
             if request is not None:
-                process.stdin.write(request + "\n")
+                process.stdin.write(json.dumps(request) + "\n")
                 process.stdin.flush()
             line = process.stdout.readline()
         except BrokenPipeError:
@@ -116,12 +128,12 @@ class OpsinEngine:
             timer.cancel()
             timer.join()
 
-        if expired.is_set() or not line:
-            logger.warning("opsin_worker_lost", timed_out=expired.is_set())
+        reply = _parse_reply(line, expected_id=request["id"] if request else None)
+        if expired.is_set() or reply is None:
+            logger.warning("opsin_worker_lost", timed_out=expired.is_set(), last_line=line[:200])
             self._discard()
-        if not line.endswith("\n"):
-            return None
-        reply: dict[str, Any] = json.loads(line)
+        if reply is None and line and not expired.is_set():
+            raise EngineUnavailableError()
         return reply
 
     def _discard(self) -> None:
@@ -129,3 +141,14 @@ class OpsinEngine:
             self._process.kill()
             self._process.communicate()
             self._process = None
+
+
+def _parse_reply(line: str, expected_id: int | None) -> dict[str, Any] | None:
+    """Read a line from the worker. Returns None unless it is the reply to this very request."""
+    try:
+        reply = json.loads(line)
+    except ValueError:
+        return None
+    if not isinstance(reply, dict) or reply.get("id") != expected_id or "status" not in reply:
+        return None
+    return reply
