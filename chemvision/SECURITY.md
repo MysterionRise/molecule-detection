@@ -66,6 +66,7 @@ We take security vulnerabilities seriously. If you discover a security issue, pl
 - **Input Validation**: Pydantic v2 with strict type coercion
 - **Error Handling**: No sensitive information in error responses
 - **Correlation IDs**: Request tracing without exposing internals
+- **Isolated Name Engine**: Names are read in a child process, with a limit on time, on the size of the molecule and on the memory of Java
 
 ## Security Best Practices for Contributors
 
@@ -89,14 +90,14 @@ We take security vulnerabilities seriously. If you discover a security issue, pl
 
 ## Known Security Considerations
 
-### Phase 1 (Current)
+### Now
 
 - Image upload endpoint accepts files up to 10MB
-- No authentication/authorization (demo phase)
+- No authentication/authorization
 - CORS allows localhost origins only
-- Image uploads are limited to 10 requests a minute per client; the other endpoints are not limited yet
+- Image uploads are limited to 10 requests a minute per client; the other endpoints are not limited yet. Someone who sends slow names on purpose can keep the name engine busy
 
-### Future Phases
+### Later
 
 - Add authentication (JWT/OAuth)
 - Limit the rate of every endpoint

@@ -1,6 +1,6 @@
 # ChemVision roadmap
 
-Written 2026-12-23. This replaces the Phase 2 and Phase 3 lists in `chemvision/README.md`.
+Written 2026-12-23, updated 2026-12-24 after session 2. This replaces the Phase 2 and Phase 3 lists in `chemvision/README.md`.
 
 ## Goal
 
@@ -16,10 +16,9 @@ three conversions. What 1.0 gives us is a finished, trustworthy app and a base f
 
 ## Where the project stands
 
-- The app is a sound shell: FastAPI, Next.js, 62 backend and 63 frontend tests, all passing.
-- One conversion works: `isopentane`. Everything else returns "not yet implemented", including the example in the root README.
-- Since session 1, `make dev` works from a fresh clone, and CI and the security scans run on every pull request. Dependabot starts once the work is on `master`.
-- The tests check one molecule. A rigged engine that is right only for isopentane passed all 62 backend tests.
+- Name to structure works for systematic names, with a drawing, an InChIKey and warnings. The other two tabs say that they are not available yet.
+- `make dev` works from a fresh clone. CI, the security scans and Dependabot are running.
+- The backend tests run the real engine. They compare molecules, and they repeat the 3,000-name measurement below.
 - `structure2name/` is an unfinished 2021 Java stub. Its 7 test names are worth keeping.
 
 ## What the engines can do
@@ -39,7 +38,7 @@ familiar-benchmark results on fresh samples. The ESOL and newer-source figures w
 
 Two limits shape the design:
 
-- **Wrong answers can look confident, so the user must see a drawing.** About 1.4% of the PubChem names gave a different molecule with no warning. On the newer image sources, 53% of answers came back unflagged and 91% of those had the right atoms and bonds.
+- **Wrong answers can look confident, so the user must see a drawing.** 1.6% of the PubChem names gave a different molecule with no warning. On the newer image sources, 53% of answers came back unflagged and 91% of those had the right atoms and bonds.
 - **PubChem names are computer-generated.** They show that OPSIN reads well-formed names. They say little about what people type.
 
 ## Sessions
@@ -56,20 +55,20 @@ You can stop after session 2, 4 or 7 and still have something complete. Prototyp
 - The first container scan found flaws in tools that came with the base images. Those tools are gone from both images.
 - The missing API client tests exist, the local scripts and commit hooks work, and the docs match the code.
 
-### 2. Name to structure works
+### 2. Name to structure works (done 2026-12-24)
 
-- Run OPSIN as one long-lived child process, off the event loop, with a 2 s limit and restart.
-- Replace `str | None` with a typed result, and separate "could not read this name" (422) from "engine unavailable" (503).
-- Clean up names only as the spike README describes: fix the spacing (91% to 98% exact) and remove `.lower()`, which makes OPSIN return wrong molecules.
-- Pass every result through RDKit. Return canonical SMILES, InChIKey, a drawing and OPSIN's warnings.
-- Add test cases that compare molecules rather than text, starting with `repo_cases.json`.
-- Make the name tab the default.
+- OPSIN and RDKit share one long-lived child process with a 2 s limit and a restart. RDKit was meant to run in the server, but a 7-letter name (`diliane`, 2,000 atoms) takes it 23 s to draw. See [ADR 0005](../ADRs/0005-name-engine.md).
+- Molecules of more than 500 atoms are refused. That limit was not planned.
+- "This name has no result" (422) and "the engine does not work" (503) are separate errors.
+- Names that SMILES cannot fully express (such as `rac-`, `rel-`, `trans-` and `(+)-`) and names that OPSIN reports as ambiguous come with a warning in plain words.
+- Only the spacing of a name is changed. A test covers a name that gives a wrong molecule in lower case.
+- The name tab is the first one, and every result has a drawing.
 
-**Done when** all 9 repo cases pass in CI, at least 97% of the 3,000 saved PubChem names are exact, 16 parallel requests give no wrong answers, and the user sees a drawing for every result.
+**Result:** all 9 repo cases pass in CI. 2,936 of the 3,000 PubChem names (97.9%) are exact; the test fails below 97%. 16 requests at a time gave the right answers.
 
 ### 3. Everyday names
 
-- Add a synonym table for names OPSIN does not know, such as aspirin and trade names. The trial used the table in the PyPI package `chemicals` 1.5.2 (MIT, derived from PubChem), which has at least one wrong entry. ChEBI (CC BY 4.0) is better curated, but we have not measured it.
+- Add a synonym table for names OPSIN does not know, such as aspirin, hydrogen and trade names. The trial used the table in the PyPI package `chemicals` 1.5.2 (MIT, derived from PubChem), which has at least one wrong entry. ChEBI (CC BY 4.0) is better curated, but we have not measured it.
 - Label these results "matched as a synonym". Word errors so that "not supported" does not read as "you made a typo".
 - Add browser tests for the name tab.
 
@@ -96,7 +95,7 @@ You can stop after session 2, 4 or 7 and still have something complete. Prototyp
 
 - Let the user crop before sending. Show the upload and the drawn answer side by side, with editable SMILES.
 - Warn about repeat brackets such as (CH2)n: MolScribe can drop them without a flag (4 cases seen).
-- Make upload work from the keyboard. Add browser tests for all three tabs.
+- Make upload work from the keyboard, and keep the focus on the button while a conversion runs. Add browser tests for all three tabs.
 
 **Done when** a user can fix a wrong reading without leaving the page, and the browser tests pass in CI.
 

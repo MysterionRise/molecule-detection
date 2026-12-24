@@ -1,12 +1,15 @@
 """FastAPI application entrypoint."""
 
 import re
+import threading
 import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 
 import structlog
 from fastapi import FastAPI, Request
+from fastapi.concurrency import run_in_threadpool
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
 from slowapi import _rate_limit_exceeded_handler
@@ -14,8 +17,14 @@ from slowapi.errors import RateLimitExceeded
 
 from app.core.config import settings
 from app.core.rate_limit import limiter
-from app.models.schemas import ErrorResponse, HealthResponse
+from app.models.schemas import (
+    ErrorResponse,
+    HealthResponse,
+    InvalidRequestBody,
+    InvalidRequestItem,
+)
 from app.routers import convert
+from app.services import naming
 
 # Configure structured logging
 structlog.configure(
@@ -40,7 +49,10 @@ _CORRELATION_ID_RE = re.compile(r"^[a-zA-Z0-9\-]{1,128}$")
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     """Application lifespan handler."""
     logger.info("application_startup", version="0.1.0", environment=settings.environment)
+    # Starting takes a second or more, so do it before the first request, without delaying /health
+    threading.Thread(target=naming.engine.warm_up, daemon=True).start()
     yield
+    await run_in_threadpool(naming.engine.stop)
     logger.info("application_shutdown")
 
 
@@ -84,6 +96,19 @@ async def add_correlation_id(
 async def health_check() -> HealthResponse:
     """Health check endpoint."""
     return HealthResponse(status="ok")
+
+
+@app.exception_handler(RequestValidationError)
+async def invalid_request_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
+    """Say what is wrong with a request, without repeating the input.
+
+    FastAPI's own handler repeats it, and then fails on input that cannot be written as JSON.
+    """
+    problems = [
+        InvalidRequestItem(type=error["type"], loc=list(error["loc"]), msg=error["msg"])
+        for error in exc.errors()
+    ]
+    return JSONResponse(status_code=422, content=InvalidRequestBody(detail=problems).model_dump())
 
 
 @app.exception_handler(Exception)

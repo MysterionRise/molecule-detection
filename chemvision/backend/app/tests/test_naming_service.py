@@ -1,93 +1,206 @@
-"""Unit tests for the naming service."""
+"""Tests for the naming service, run against the real engine.
 
-from app.services.naming import DEMO_MAPPINGS, name_to_smiles, smiles_to_name
+They compare molecules, not text: the same molecule can be written as many different SMILES strings.
+"""
+
+import csv
+import gzip
+import json
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+import pytest
+from rdkit import Chem
+
+from app.models.schemas import NameToStructureRequest
+from app.services import naming
+from app.services.errors import (
+    ConversionError,
+    InvalidStructureError,
+    NameNotRecognizedError,
+    NotAvailableYetError,
+    StructureTooLargeError,
+)
+from app.services.opsin import OpsinEngine
+
+DATA = Path(__file__).parent / "data"
+REPO_CASES = json.loads((DATA / "repo_cases.json").read_text())
 
 
-class TestNameToSmiles:
-    """Tests for name_to_smiles function."""
+def canonical(smiles: str) -> str:
+    """Write a molecule the one way RDKit always writes it."""
+    molecule = Chem.MolFromSmiles(smiles)
+    assert molecule is not None, f"Not a molecule: {smiles}"
+    return Chem.MolToSmiles(molecule)
 
-    def test_demo_case_isopentane(self) -> None:
-        """Test the demo case for isopentane."""
-        result = name_to_smiles("isopentane")
-        assert result == "CC(C)CC"
 
-    def test_case_insensitive_uppercase(self) -> None:
-        """Test that matching is case-insensitive (uppercase)."""
-        result = name_to_smiles("ISOPENTANE")
-        assert result == "CC(C)CC"
+class TestCleanName:
+    """Only spacing may change."""
 
-    def test_case_insensitive_mixed(self) -> None:
-        """Test that matching is case-insensitive (mixed case)."""
-        result = name_to_smiles("IsoPentane")
-        assert result == "CC(C)CC"
+    @pytest.mark.parametrize(
+        ("name", "cleaned"),
+        [
+            ("  isopentane ", "isopentane"),
+            ("ethyl \t\n acetate", "ethyl acetate"),
+            ("aniline;hydrochloride", "aniline; hydrochloride"),
+            ("aniline ;  hydrochloride", "aniline; hydrochloride"),
+            ("N-Methyl-1H-indole", "N-Methyl-1H-indole"),
+        ],
+    )
+    def test_spacing(self, name: str, cleaned: str) -> None:
+        assert naming.clean_name(name) == cleaned
 
-    def test_whitespace_stripping(self) -> None:
-        """Test that leading/trailing whitespace is stripped."""
-        result = name_to_smiles("  isopentane  ")
-        assert result == "CC(C)CC"
 
-    def test_unknown_name_returns_none(self) -> None:
-        """Test that unknown names return None."""
-        result = name_to_smiles("unknown-molecule-xyz")
-        assert result is None
+class TestNameToStructure:
+    """Tests for name_to_structure."""
 
-    def test_empty_string_returns_none(self) -> None:
-        """Test that empty string returns None (after strip)."""
-        result = name_to_smiles("")
-        assert result is None
+    @pytest.mark.parametrize("case", REPO_CASES, ids=lambda case: case["name"])
+    def test_names_used_in_this_repo(self, case: dict[str, str]) -> None:
+        result = naming.name_to_structure(case["name"])
 
-    def test_whitespace_only_returns_none(self) -> None:
-        """Test that whitespace-only string returns None."""
-        result = name_to_smiles("   ")
-        assert result is None
+        assert canonical(result.smiles) == canonical(case["smiles"])
+        assert "<svg" in result.svg
+        assert result.warnings == []
+        assert result.source == "tool"
 
-    def test_all_demo_mappings_work(self) -> None:
-        """Test that all entries in DEMO_MAPPINGS work correctly."""
-        for name, expected_smiles in DEMO_MAPPINGS.items():
-            result = name_to_smiles(name)
-            assert result == expected_smiles, f"Failed for {name}"
+    def test_returns_the_inchikey(self) -> None:
+        assert naming.name_to_structure("ethanol").inchikey == "LFQSCWFLJHTTHZ-UHFFFAOYSA-N"
+
+    def test_case_is_kept(self) -> None:
+        """In lower case, OPSIN reads this name as a different molecule."""
+        result = naming.name_to_structure("2-fluoro-N-pentan-2-ylacetamide")
+        assert canonical(result.smiles) == canonical("CCCC(C)NC(=O)CF")
+
+    def test_stereochemistry_is_kept(self) -> None:
+        right = naming.name_to_structure("(2R)-butan-2-ol")
+        left = naming.name_to_structure("(2S)-butan-2-ol")
+        assert canonical(right.smiles) == canonical("CC[C@@H](C)O")
+        assert canonical(left.smiles) == canonical("CC[C@H](C)O")
+
+    def test_mixture_without_a_space(self) -> None:
+        result = naming.name_to_structure("aniline;hydrochloride")
+        assert canonical(result.smiles) == canonical("Nc1ccccc1.Cl")
+
+    def test_polymer_unit_has_no_inchikey(self) -> None:
+        result = naming.name_to_structure("poly(ethylene)")
+        assert result.inchikey is None
+        assert "<svg" in result.svg
+
+    def test_ambiguous_name_gets_plain_warnings(self) -> None:
+        """OPSIN repeats itself here: it warns once for each of the groups."""
+        assert naming.name_to_structure("dichlorobenzene").warnings == [
+            "This name can mean more than one molecule. The drawing shows only one of them.",
+            'The name does not say where to attach "chloro".',
+        ]
+
+    @pytest.mark.parametrize(
+        ("name", "warning"),
+        [
+            ("rac-(1R,2S)-2-methylcyclohexan-1-ol", "means a mix of molecules"),
+            ("(1RS,2SR)-2-methylcyclohexan-1-ol", "means a mix of molecules"),
+            ("(+-)-butan-2-ol", "means a mix of molecules"),
+            ("DL-alanine", "means a mix of molecules"),
+            ("DL-lactic acid", "means a mix of molecules"),
+            ("rac-camphor", "means a mix of molecules"),
+            ("rel-(1R,2S)-2-methylcyclohexan-1-ol", "does not say which one it means"),
+            ("trans-2-methylcyclohexan-1-ol", "does not say which one it means"),
+            ("(R)-1,1'-binaphthalene-2,2'-diol", "in which direction the molecule is twisted"),
+            ("(+)-butan-2-ol", 'The "(+)-" in this name was ignored'),
+        ],
+    )
+    def test_stereochemistry_that_smiles_cannot_show(self, name: str, warning: str) -> None:
+        """Without the warning, these look the same as a name for one specific molecule."""
+        warnings = naming.name_to_structure(name).warnings
+        assert len(warnings) == 1
+        assert warning in warnings[0]
+
+    @pytest.mark.parametrize(
+        "name",
+        [
+            "(1R,2S)-2-methylcyclohexan-1-ol",
+            "cis-1,2-dibromocyclohexane",
+            "trans-but-2-ene",
+            "trans-4-hydroxy-L-proline",
+            "1,1'-binaphthalene-2,2'-diol",
+        ],
+    )
+    def test_nothing_unshown_gets_no_warning(self, name: str) -> None:
+        assert naming.name_to_structure(name).warnings == []
+
+    @pytest.mark.parametrize("name", ["methylhexane", "methoxyphenol"])
+    def test_word_stem_is_not_quoted_as_a_group(self, name: str) -> None:
+        """OPSIN reports "meth" for both of them."""
+        assert len(naming.name_to_structure(name).warnings) == 1
+
+    @pytest.mark.parametrize(
+        ("name", "gas"),
+        [("oxygen", "dioxygen"), ("Nitrogen", "dinitrogen"), ("iodine", "diiodine")],
+    )
+    def test_element_that_people_know_as_a_gas_or_solid(self, name: str, gas: str) -> None:
+        warnings = naming.name_to_structure(name).warnings
+        assert len(warnings) == 1
+        assert gas in warnings[0]
+        assert naming.name_to_structure(gas).warnings == []
+        assert naming.name_to_structure("helium").warnings == []
+
+    @pytest.mark.parametrize(
+        "name", ["not a chemical", "aspirin", "   ", "甲苯", "\N{TEST TUBE}", "[" * 500, "a\0b"]
+    )
+    def test_unreadable_names(self, name: str) -> None:
+        with pytest.raises(NameNotRecognizedError) as error:
+            naming.name_to_structure(name)
+        assert error.value.details is not None
+        assert error.value.details["reason"]
+
+    def test_impossible_molecule(self) -> None:
+        """OPSIN accepts this ion, but the chlorine has too many bonds."""
+        with pytest.raises(InvalidStructureError):
+            naming.name_to_structure("dimethylchloranuide")
+
+    @pytest.mark.parametrize("name", ["kiliane", "nonanonacontanonactanonaliane"])
+    def test_huge_molecule_is_refused_quickly(self, name: str) -> None:
+        """Drawing 1,000 carbon atoms takes 3 seconds, and 9,999 takes minutes."""
+        with pytest.raises(StructureTooLargeError):
+            naming.name_to_structure(name)
+
+
+class TestAccuracy:
+    """The number we publish, on 3,000 names from PubChem."""
+
+    WORKERS = 3
+
+    def test_pubchem_sample(self) -> None:
+        with gzip.open(DATA / "pubchem4000.tsv.gz", "rt", encoding="utf-8") as file:
+            rows = [row for row in csv.DictReader(file, delimiter="\t") if row["name"]][:3000]
+        assert len(rows) == 3000
+
+        def count_exact(share: list[dict[str, str]]) -> int:
+            engine = OpsinEngine(timeout=20)
+            exact = 0
+            try:
+                for row in share:
+                    name = NameToStructureRequest(name=row["name"]).name
+                    try:
+                        result = naming.name_to_structure(name, engine)
+                    except ConversionError:
+                        continue
+                    assert "<svg" in result.svg
+                    exact += canonical(result.smiles) == canonical(row["smiles"])
+            finally:
+                engine.stop()
+            return exact
+
+        with ThreadPoolExecutor(self.WORKERS) as pool:
+            shares = [rows[start :: self.WORKERS] for start in range(self.WORKERS)]
+            exact = sum(pool.map(count_exact, shares))
+
+        # 2,936 when this was written, with OPSIN 2.10.0
+        assert exact >= 0.97 * len(rows), f"Only {exact} of {len(rows)} names were exact"
 
 
 class TestSmilesToName:
-    """Tests for smiles_to_name function."""
+    """Tests for smiles_to_name."""
 
-    def test_returns_none_in_phase_1(self) -> None:
-        """Test that smiles_to_name returns None in Phase 1."""
-        result = smiles_to_name("CC(C)CC")
-        assert result is None
-
-    def test_returns_none_for_any_smiles(self) -> None:
-        """Test that any SMILES input returns None."""
-        test_cases = ["C", "CC", "CCO", "c1ccccc1", "CC(=O)O"]
-        for smiles in test_cases:
-            result = smiles_to_name(smiles)
-            assert result is None, f"Expected None for {smiles}"
-
-    def test_returns_none_for_empty_string(self) -> None:
-        """Test that empty string returns None."""
-        result = smiles_to_name("")
-        assert result is None
-
-
-class TestDemoMappings:
-    """Tests for DEMO_MAPPINGS constant."""
-
-    def test_demo_mappings_not_empty(self) -> None:
-        """Test that DEMO_MAPPINGS has at least one entry."""
-        assert len(DEMO_MAPPINGS) >= 1
-
-    def test_demo_mappings_contains_isopentane(self) -> None:
-        """Test that DEMO_MAPPINGS contains the isopentane entry."""
-        assert "isopentane" in DEMO_MAPPINGS
-        assert DEMO_MAPPINGS["isopentane"] == "CC(C)CC"
-
-    def test_demo_mappings_keys_are_lowercase(self) -> None:
-        """Test that all keys in DEMO_MAPPINGS are lowercase."""
-        for key in DEMO_MAPPINGS:
-            assert key == key.lower(), f"Key {key} is not lowercase"
-
-    def test_demo_mappings_values_are_non_empty(self) -> None:
-        """Test that all SMILES values are non-empty strings."""
-        for name, smiles in DEMO_MAPPINGS.items():
-            assert isinstance(smiles, str), f"SMILES for {name} is not a string"
-            assert len(smiles) > 0, f"SMILES for {name} is empty"
+    def test_not_available_yet(self) -> None:
+        with pytest.raises(NotAvailableYetError):
+            naming.smiles_to_name("CC(C)CC")

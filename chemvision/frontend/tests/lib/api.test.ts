@@ -30,12 +30,16 @@ afterEach(() => {
 
 describe('requests', () => {
   it('posts the name as JSON and returns the structure', async () => {
-    fetchMock.mockResolvedValue(reply({ smiles: 'CC(C)CC', source: 'demo' }))
+    const structure = {
+      smiles: 'CCC(C)C',
+      inchikey: 'QWTDNUCVQCZILF-UHFFFAOYSA-N',
+      svg: '<svg/>',
+      warnings: [],
+      source: 'tool',
+    }
+    fetchMock.mockResolvedValue(reply(structure))
 
-    await expect(apiClient.nameToStructure('isopentane')).resolves.toEqual({
-      smiles: 'CC(C)CC',
-      source: 'demo',
-    })
+    await expect(apiClient.nameToStructure('isopentane')).resolves.toEqual(structure)
 
     const [url, init] = fetchMock.mock.calls[0]
     expect(url).toBe('http://localhost:8000/api/name-to-structure')
@@ -71,7 +75,7 @@ describe('requests', () => {
 
   it('uses NEXT_PUBLIC_API_URL when it is set', async () => {
     vi.stubEnv('NEXT_PUBLIC_API_URL', 'https://api.example.com')
-    fetchMock.mockResolvedValue(reply({ smiles: 'C', source: 'demo' }))
+    fetchMock.mockResolvedValue(reply({ smiles: 'C', source: 'tool' }))
 
     await apiClient.nameToStructure('methane')
 
@@ -169,10 +173,13 @@ describe('errors', () => {
     expect(error.correlationId).toBe('unknown')
   })
 
-  it('passes network failures through', async () => {
+  it('says so when the server cannot be reached', async () => {
     fetchMock.mockRejectedValue(new TypeError('Failed to fetch'))
 
-    await expect(apiClient.nameToStructure('x')).rejects.toThrow('Failed to fetch')
+    const error = await failure(apiClient.nameToStructure('x'))
+
+    expect(error.message).toMatch(/Cannot reach the server/)
+    expect(error).toMatchObject({ errorCode: 'NETWORK_ERROR', statusCode: 0 })
   })
 
   it('gives up after 30 seconds', async () => {
@@ -187,7 +194,7 @@ describe('errors', () => {
     )
 
     const request = apiClient.nameToStructure('x')
-    const outcome = expect(request).rejects.toThrow('Aborted')
+    const outcome = expect(request).rejects.toMatchObject({ errorCode: 'TIMEOUT' })
 
     await vi.advanceTimersByTimeAsync(29_999)
     expect(fetchMock.mock.calls[0][1].signal.aborted).toBe(false)

@@ -5,14 +5,22 @@
 const REQUEST_TIMEOUT_MS = 30_000
 
 // Types matching backend schemas
+export type ResultSource = 'ml' | 'tool'
+
 export interface StructureResponse {
   smiles: string
-  source: 'demo' | 'ml' | 'tool'
+  /** Null for molecules that InChI cannot describe, such as polymer units. */
+  inchikey: string | null
+  /** Drawing of the molecule, as an SVG document. */
+  svg: string
+  /** Reasons to check the result with extra care, in plain words. */
+  warnings: string[]
+  source: ResultSource
 }
 
 export interface NameResponse {
   name: string
-  source: 'demo' | 'ml' | 'tool'
+  source: ResultSource
 }
 
 export interface ErrorDetail {
@@ -29,6 +37,7 @@ export class ApiError extends Error {
   public readonly errorCode: string
   public readonly correlationId: string
   public readonly details: Record<string, unknown> | null
+  /** 0 if the server did not answer. */
   public readonly statusCode: number
 
   constructor(
@@ -62,7 +71,7 @@ function getApiUrl(): string {
 /**
  * Create a fetch request with a timeout via AbortController.
  */
-function fetchWithTimeout(
+async function fetchWithTimeout(
   url: string,
   options: RequestInit,
   timeoutMs: number = REQUEST_TIMEOUT_MS
@@ -70,10 +79,21 @@ function fetchWithTimeout(
   const controller = new AbortController()
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs)
 
-  return fetch(url, {
-    ...options,
-    signal: controller.signal,
-  }).finally(() => clearTimeout(timeoutId))
+  try {
+    return await fetch(url, { ...options, signal: controller.signal })
+  } catch {
+    // fetch only fails when there is no response at all
+    throw controller.signal.aborted
+      ? new ApiError('The server took too long to answer.', 'TIMEOUT', 'unknown', 0)
+      : new ApiError(
+          'Cannot reach the server. Check that the backend is running.',
+          'NETWORK_ERROR',
+          'unknown',
+          0
+        )
+  } finally {
+    clearTimeout(timeoutId)
+  }
 }
 
 /**
@@ -143,7 +163,7 @@ async function parseErrorResponse(response: Response): Promise<ApiError> {
  */
 export const apiClient = {
   /**
-   * Convert IUPAC chemical name to SMILES notation.
+   * Convert a chemical name to a structure.
    */
   async nameToStructure(name: string): Promise<StructureResponse> {
     const response = await fetchWithTimeout(`${getApiUrl()}/api/name-to-structure`, {
@@ -181,7 +201,7 @@ export const apiClient = {
   },
 
   /**
-   * Extract SMILES notation from a molecular structure image.
+   * Read a structure from an image.
    */
   async imageToStructure(file: File): Promise<StructureResponse> {
     const formData = new FormData()

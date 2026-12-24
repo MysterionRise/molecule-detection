@@ -7,14 +7,20 @@
 
 > Web application for molecular structure recognition and chemical nomenclature conversion
 
-**Status: early demo.** The interface, API, tests and CI are in place, but the only conversion that works is the name `isopentane`. Everything else returns "not yet implemented" (HTTP 501). The [roadmap](docs/ROADMAP.md) lists what comes next.
+**Status: early version.** Name → Structure works for systematic (IUPAC) names, and for some everyday ones. The other two conversions return "not available yet" (HTTP 501). The [roadmap](docs/ROADMAP.md) lists what comes next.
 
 ## What it is for
 
-- **Image → Structure**: Upload molecular diagrams and extract SMILES notation
-- **Name → Structure**: Convert IUPAC chemical names to SMILES
-- **Structure → Name**: Generate IUPAC names from SMILES notation
-- Copy or download every result
+- **Name → Structure**: Convert a chemical name to a drawing, SMILES and InChIKey
+- **Structure → Name** (planned): Generate a chemical name from SMILES notation
+- **Image → Structure** (planned): Read a molecule from a picture
+- Copy or download the SMILES or the name
+
+## How good are the answers?
+
+[OPSIN](https://github.com/dan2097/opsin) reads the names. On 3,000 computer-generated names from PubChem, 97.9% gave exactly the right molecule, including its stereochemistry. 1.6% gave a different molecule without a warning, which is why every result comes with a drawing to check. The other 0.5% gave no result. The backend tests fail if fewer than 97% are exact.
+
+Names that people type are harder. Many everyday and trade names, such as aspirin, are not supported yet.
 
 ## Quick Start
 
@@ -58,9 +64,20 @@ curl -X POST http://localhost:8000/api/name-to-structure \
   -H "Content-Type: application/json" \
   -d '{"name": "isopentane"}'
 
-# Response (Phase 1 demo):
-# {"smiles": "CC(C)CC", "source": "demo"}
+# Response, with the drawing shortened:
+# {"smiles": "CCC(C)C", "inchikey": "QWTDNUCVQCZILF-UHFFFAOYSA-N", "svg": "<?xml ...", "warnings": [], "source": "tool"}
 ```
+
+If a name has no result, the response is a 422 with one of these codes in `detail.error_code`:
+
+| Code | Meaning |
+|---|---|
+| `NAME_NOT_RECOGNIZED` | The name could not be read |
+| `INVALID_STRUCTURE` | The name was read, but the result is not a valid molecule |
+| `STRUCTURE_TOO_LARGE` | The molecule has more than 500 atoms, not counting most hydrogen atoms |
+| `NAME_TOO_COMPLEX` | Reading took longer than 2 seconds |
+
+A 503 with `ENGINE_UNAVAILABLE` means that the problem is on our side.
 
 ### Structure to Name
 
@@ -69,7 +86,7 @@ curl -X POST http://localhost:8000/api/structure-to-name \
   -H "Content-Type: application/json" \
   -d '{"smiles": "CC(C)CC"}'
 
-# Response (Phase 1):
+# Response for now (501):
 # {"detail": {"error_code": "NOT_IMPLEMENTED", "message": "...", "details": null, "correlation_id": "..."}}
 ```
 
@@ -79,7 +96,7 @@ curl -X POST http://localhost:8000/api/structure-to-name \
 curl -X POST http://localhost:8000/api/image-to-structure \
   -F "image=@molecule.png"
 
-# Response (Phase 1):
+# Response for now (501):
 # {"detail": {"error_code": "NOT_IMPLEMENTED", "message": "...", "details": null, "correlation_id": "..."}}
 ```
 
@@ -129,6 +146,7 @@ ChemVision is a monorepo with clear separation of concerns:
 
 - **Frontend**: Next.js 16 (App Router), TypeScript, Tailwind CSS, shadcn/ui
 - **Backend**: FastAPI (Python 3.11+), Pydantic v2, structured logging
+- **Chemistry**: OPSIN and RDKit in a child process of the backend ([why](ADRs/0005-name-engine.md)). The Java that OPSIN needs is installed with the Python packages
 - **Ops**: Docker Compose for local dev, GitHub Actions for CI
 
 See [ADRs](./ADRs) for architectural decision records.
@@ -147,4 +165,5 @@ MIT License - see [LICENSE](./LICENSE)
 
 ## Acknowledgments
 
-- Inspired by modern cheminformatics tools and the RDKit community
+- [OPSIN](https://github.com/dan2097/opsin) and [RDKit](https://www.rdkit.org/) do the chemistry
+- The test names come from [PubChem](https://pubchem.ncbi.nlm.nih.gov/)

@@ -17,22 +17,17 @@ export default function Home() {
             <h1 className="text-4xl font-bold text-slate-900">ChemVision</h1>
           </div>
           <p className="text-lg text-slate-600 max-w-2xl mx-auto">
-            Convert between molecular structure images, SMILES notation, and IUPAC chemical names
-            using advanced recognition and translation.
+            Convert between chemical names, SMILES notation and drawings of molecules.
           </p>
         </div>
 
         {/* Main Tabs */}
-        <Tabs defaultValue="image" className="max-w-4xl mx-auto">
-          <TabsList className="grid w-full grid-cols-3">
-            <TabsTrigger value="image">Image → Structure</TabsTrigger>
+        <Tabs defaultValue="name" className="max-w-4xl mx-auto">
+          <TabsList className="grid h-auto w-full grid-cols-1 sm:grid-cols-3">
             <TabsTrigger value="name">Name → Structure</TabsTrigger>
             <TabsTrigger value="structure">Structure → Name</TabsTrigger>
+            <TabsTrigger value="image">Image → Structure</TabsTrigger>
           </TabsList>
-
-          <TabsContent value="image" className="mt-6">
-            <ImageToStructureForm />
-          </TabsContent>
 
           <TabsContent value="name" className="mt-6">
             <NameToStructureForm />
@@ -41,11 +36,15 @@ export default function Home() {
           <TabsContent value="structure" className="mt-6">
             <StructureToNameForm />
           </TabsContent>
+
+          <TabsContent value="image" className="mt-6">
+            <ImageToStructureForm />
+          </TabsContent>
         </Tabs>
 
         {/* Footer */}
-        <footer className="mt-12 text-center text-sm text-slate-500">
-          <p>Phase 1 POC • Demo: Try &quot;isopentane&quot; for name-to-structure conversion</p>
+        <footer className="mt-12 text-center text-sm text-slate-600">
+          <p>Early version: Name → Structure works, the other two are on their way.</p>
         </footer>
       </div>
     </main>

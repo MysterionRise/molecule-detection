@@ -2,7 +2,7 @@
 
 **Date**: 2025-01-15
 
-**Status**: Accepted
+**Status**: Accepted. Updated 2026-12-24 with the drawing, InChIKey and warnings, and the codes for names without a result
 
 ## Context
 
@@ -19,15 +19,15 @@ The backend API needs to support three conversion operations with clear contract
 ```
 POST /api/name-to-structure
 Request:  { "name": string }
-Response: { "smiles": string, "source": "demo"|"ml"|"tool" }
+Response: { "smiles": string, "inchikey": string|null, "svg": string, "warnings": string[], "source": "ml"|"tool" }
 
 POST /api/structure-to-name
 Request:  { "smiles": string }
-Response: { "name": string, "source": "demo"|"ml"|"tool" }
+Response: { "name": string, "source": "ml"|"tool" }
 
 POST /api/image-to-structure
 Request:  multipart/form-data with "image" field
-Response: { "smiles": string, "source": "demo"|"ml"|"tool" }
+Response: { "smiles": string, "inchikey": string|null, "svg": string, "warnings": string[], "source": "ml"|"tool" }
 
 GET /health
 Response: { "status": "ok" }
@@ -47,7 +47,9 @@ All errors follow a standard shape:
 ```
 
 **Error Codes**:
-- `NOT_IMPLEMENTED`: Phase 1 placeholder (HTTP 501)
+- `NOT_IMPLEMENTED`: Not available yet (HTTP 501)
+- `NAME_NOT_RECOGNIZED`, `INVALID_STRUCTURE`, `STRUCTURE_TOO_LARGE`, `NAME_TOO_COMPLEX`: This name has no result (HTTP 422)
+- `ENGINE_UNAVAILABLE`: The engine does not work (HTTP 503)
 - `INVALID_IMAGE_TYPE`: Wrong file format (HTTP 400)
 - `CONVERSION_ERROR`: Processing failed (HTTP 500)
 - `VALIDATION_ERROR`: Invalid input (HTTP 422)

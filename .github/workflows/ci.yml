@@ -84,6 +84,10 @@ jobs:
     name: Docker Build
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      # The example in the root README. It needs Java, OPSIN and RDKit to work inside the image
+      NAME: '{"name": "3-Ethyl-2,4-dimethylpentane-2,3,4-triol"}'
+      INCHIKEY: UWTWIMGVGHIDEU-UHFFFAOYSA-N
 
     steps:
       - uses: actions/checkout@v7
@@ -115,6 +119,7 @@ jobs:
           docker run --detach --name frontend --publish 3001:3000 chemvision-frontend:test
           retry='--retry 30 --retry-delay 2 --retry-all-errors --max-time 10'
           curl --fail --silent --show-error $retry http://localhost:8001/health | grep '"status":"ok"'
+          curl --fail --silent --show-error $retry http://localhost:8001/api/name-to-structure --json "$NAME" | grep --only-matching "$INCHIKEY"
           curl --fail --silent --show-error $retry http://localhost:3001/ | grep --only-matching --max-count 1 '<title>[^<]*</title>'
           for name in backend frontend; do
             for _ in $(seq 45); do
@@ -132,6 +137,7 @@ jobs:
           make dev ARGS="--detach --wait --wait-timeout 180"
           retry='--retry 30 --retry-delay 2 --retry-all-errors --max-time 30'
           curl --fail --silent --show-error $retry http://localhost:8000/health | grep '"status":"ok"'
+          curl --fail --silent --show-error $retry http://localhost:8000/api/name-to-structure --json "$NAME" | grep --only-matching "$INCHIKEY"
           curl --fail --silent --show-error $retry http://localhost:3000/ | grep --only-matching --max-count 1 '<title>[^<]*</title>'
 
       - name: Show container logs

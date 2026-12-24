@@ -9,7 +9,7 @@ ChemVision is a web application for molecular structure recognition and chemical
 - **Name → Structure**: Convert IUPAC chemical names to SMILES
 - **Structure → Name**: Generate IUPAC names from SMILES
 
-Early demo: only the name "isopentane" → "CC(C)CC" works; everything else returns HTTP 501. The plan, split into sessions, is in `chemvision/docs/ROADMAP.md`.
+Early version: Name → Structure works, through OPSIN and RDKit. The other two return HTTP 501. The plan, split into sessions, is in `chemvision/docs/ROADMAP.md`.
 
 ## Repository Structure
 
@@ -25,7 +25,7 @@ chemvision/
 ├── ml/            # Empty placeholder
 ├── ops/           # Docker Compose configuration
 ├── docs/          # ROADMAP.md, spikes/ (prototypes and test samples), older reports
-├── ADRs/          # Architecture Decision Records (0001–0004)
+├── ADRs/          # Architecture Decision Records (0001–0005)
 └── SECURITY.md    # Security policy and vulnerability reporting
 ```
 
@@ -64,7 +64,7 @@ pnpm test:coverage  # Single run with the 80% coverage gate, as in CI
 
 ### Testing Standards
 
-- **Backend**: 80%+ coverage enforced via `pyproject.toml`. Tests cover endpoints, services, config, and error handling. Uses pytest-asyncio (`asyncio_mode = "auto"`). The rate limiter is reset before every test.
+- **Backend**: 80%+ coverage enforced via `pyproject.toml`. Tests cover endpoints, services, config, and error handling. Uses pytest-asyncio (`asyncio_mode = "auto"`). Chemistry tests run the real engine and compare molecules, not SMILES text; `TestAccuracy` checks 3,000 PubChem names (about 13 s). The rate limiter is reset before every test.
 - **Frontend**: 80%+ coverage enforced by `pnpm test:coverage` (thresholds in `vitest.config.mts`). Tests cover all form components, ResultCard, tabs, API client, and main page. Uses @testing-library/react and jsdom.
 - **ADR 0004** (`ADRs/0004-testing-strategy.md`) documents the full testing strategy.
 
@@ -73,7 +73,9 @@ pnpm test:coverage  # Single run with the 80% coverage gate, as in CI
 ### Backend (FastAPI)
 - **Entry point**: `backend/app/main.py`
 - **Routers**: `backend/app/routers/convert.py` - Three conversion endpoints
-- **Services**: `backend/app/services/` - Business logic (naming.py, ocsr.py)
+- **Services**: `backend/app/services/` - Business logic (naming.py, ocsr.py). They return a response model or raise a `ConversionError` (errors.py), which carries the HTTP status, code and message
+- **Name engine**: `opsin.py` starts, times and restarts one child process, `opsin_worker.py`, which runs OPSIN (Java, through JPype) and RDKit (`structures.py`). Do not import RDKit in the web server: it can hang on large molecules. See ADR 0005
+- **Names**: fix only the spacing. Changing the case makes OPSIN return wrong molecules
 - **Schemas**: `backend/app/models/schemas.py` - Pydantic request/response models
 - **Config**: `backend/app/core/config.py` - Environment-based settings via pydantic-settings
 - **Middleware**: Correlation ID tracking via structlog context vars
@@ -83,16 +85,16 @@ pnpm test:coverage  # Single run with the 80% coverage gate, as in CI
 ### Frontend (Next.js)
 - **Entry point**: `frontend/app/page.tsx` - Main tabbed interface
 - **Forms**: `frontend/components/forms/` - One form per conversion type (React Hook Form + Zod validation)
-- **Results**: `frontend/components/results/ResultCard.tsx` - Result display with copy/download
+- **Results**: `frontend/components/results/` - `ResultCard` (copy/download) and `StructureResult` (drawing, warnings, InChIKey)
 - **UI Components**: `frontend/components/ui/` - shadcn/ui base components (Tailwind Merge, CVA, Lucide React icons)
 - **API Client**: `frontend/lib/api.ts` - API client with `ApiError` class
 - **Path alias**: `@/*` maps to project root
 - **Test setup**: `frontend/tests/setup.ts` - Testing Library configuration
 
 ### API Endpoints
-- `POST /api/name-to-structure` - IUPAC name → SMILES
-- `POST /api/structure-to-name` - SMILES → IUPAC name
-- `POST /api/image-to-structure` - Image → SMILES
+- `POST /api/name-to-structure` - Chemical name → SMILES, InChIKey, SVG drawing and warnings. 422 if the name has no result, 503 if the engine is down
+- `POST /api/structure-to-name` - SMILES → chemical name (501 for now)
+- `POST /api/image-to-structure` - Image → structure (501 for now)
 - `GET /health` - Health check
 
 Image uploads are limited to 10 requests a minute per client. The global 60-a-minute default is configured but not enforced.
@@ -109,7 +111,7 @@ The conversion endpoints wrap errors in `detail`:
   }
 }
 ```
-Unhandled exceptions return the same fields without the `detail` wrapper. Validation errors (422) keep FastAPI's format, and 429 responses use slowapi's. `frontend/lib/api.ts` handles all of them except the 429, which shows a generic message.
+Unhandled exceptions return the same fields without the `detail` wrapper. Validation errors (422) use FastAPI's format without the repeated input, and 429 responses use slowapi's. `frontend/lib/api.ts` handles all of them except the 429, which shows a generic message.
 
 ## Code Quality Standards
 
@@ -132,7 +134,7 @@ Unhandled exceptions return the same fields without the `detail` wrapper. Valida
 ## Key Configuration Files
 
 - `chemvision/Makefile` - Development commands
-- `chemvision/ADRs/` - Architecture Decision Records (0001–0004)
+- `chemvision/ADRs/` - Architecture Decision Records (0001–0005)
 - `chemvision/ops/docker-compose.yml` - Local development setup
 - `.github/workflows/ci.yml` - CI pipeline definition
 - `.github/workflows/security.yml` - Security scans
