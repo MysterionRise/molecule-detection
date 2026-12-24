@@ -1,45 +1,67 @@
-"""Chemical naming service for IUPAC <-> SMILES conversion."""
+"""Conversion between chemical names and structures."""
 
-# Phase 1: Single demo mapping for testing
-DEMO_MAPPINGS = {
-    "isopentane": "CC(C)CC",
-    # Add more demo cases as needed
-}
+import re
+from typing import Any
+
+from app.core.config import settings
+from app.models.schemas import StructureResponse
+from app.services.errors import (
+    InvalidStructureError,
+    NameNotRecognizedError,
+    NotAvailableYetError,
+    StructureTooLargeError,
+)
+from app.services.opsin import OpsinEngine
+
+engine = OpsinEngine(timeout=settings.name_timeout_seconds)
 
 
-def name_to_smiles(name: str) -> str | None:
+def clean_name(name: str) -> str:
+    """Fix the spacing of a name, and nothing else.
+
+    OPSIN needs a space after the semicolons that separate the parts of a mixture; PubChem leaves it
+    out. Do not change upper or lower case: it has a meaning, as in N-methyl or 1H-indole.
     """
-    Convert IUPAC chemical name to SMILES notation.
+    return re.sub(r"\s*;\s*", "; ", " ".join(name.split())).strip()
 
-    Phase 1: Returns SMILES only for demo mappings, None otherwise.
-    Phase 2: Will integrate OPSIN or Python-based IUPAC parser.
 
-    Args:
-        name: IUPAC chemical name (case-insensitive)
+def name_to_structure(name: str, engine: OpsinEngine = engine) -> StructureResponse:
+    """Convert a chemical name to a structure. Blocks for up to a few seconds.
 
-    Returns:
-        SMILES string if conversion successful, None otherwise
+    Raises:
+        ConversionError: if there is no result; the subclass says why.
     """
-    name_normalized = name.strip().lower()
+    reply = engine.convert(clean_name(name))
+    match reply["status"]:
+        case "ok":
+            return StructureResponse(
+                smiles=reply["smiles"],
+                inchikey=reply["inchikey"],
+                svg=reply["svg"],
+                warnings=_explain(reply["warnings"]),
+                source="tool",
+            )
+        case "invalid":
+            raise InvalidStructureError()
+        case "too_large":
+            raise StructureTooLargeError()
+        case _:
+            raise NameNotRecognizedError(details={"reason": reply.get("reason")})
 
-    if name_normalized in DEMO_MAPPINGS:
-        return DEMO_MAPPINGS[name_normalized]
 
-    return None
+def _explain(warnings: list[Any]) -> list[str]:
+    """Put OPSIN's warnings into plain words, with one sentence for each kind."""
+    unclear = list(dict.fromkeys(text for kind, text in warnings if kind == "APPEARS_AMBIGUOUS"))
+    other = list(dict.fromkeys(text for kind, text in warnings if kind != "APPEARS_AMBIGUOUS"))
+    explained = []
+    if unclear:
+        explained.append(
+            "This name can mean more than one molecule. The drawing shows only one of them. "
+            f"Unclear: {'; '.join(unclear[:3])}."
+        )
+    return explained + other
 
 
-def smiles_to_name(smiles: str) -> str | None:
-    """
-    Convert SMILES notation to IUPAC chemical name.
-
-    Phase 1: Not implemented (returns None).
-    Phase 2: Will use ML model or rule-based approach.
-
-    Args:
-        smiles: SMILES notation string
-
-    Returns:
-        IUPAC name if conversion successful, None otherwise
-    """
-    # Phase 1: Not implemented
-    return None
+def smiles_to_name(smiles: str) -> str:
+    """Convert SMILES to a chemical name. Planned for session 4 of docs/ROADMAP.md."""
+    raise NotAvailableYetError("Structure to name is not available yet.")

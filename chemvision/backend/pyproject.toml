@@ -20,6 +20,11 @@ dependencies = [
     "python-multipart>=0.0.6",
     "structlog>=24.1.0",
     "slowapi>=0.1.9",
+    # Name to structure: the OPSIN jar, a Java runtime for it, the bridge to Python, and RDKit
+    "py2opsin>=1.3.0",
+    "jdk4py>=25.0.5.1",
+    "jpype1>=1.8.1",
+    "rdkit>=2026.9.3",
 ]
 
 [project.optional-dependencies]
@@ -33,6 +38,11 @@ dev = [
     "bandit[toml]>=1.7.7",
     "pip-audit>=2.10.1",
 ]
+
+[tool.uv]
+# RDKit lists Pillow but needs it only for PNG images and we draw SVG. Pillow reads untrusted files,
+# so it has frequent security fixes. Remove this line if the backend ever has to open images itself
+exclude-dependencies = ["pillow"]
 
 [tool.setuptools.packages.find]
 where = ["."]
@@ -55,6 +65,8 @@ addopts = [
 [tool.coverage.run]
 source = ["app"]
 omit = ["app/tests/*"]
+# Also measure the name engine, which runs in a child process
+patch = ["subprocess"]
 
 [tool.coverage.report]
 fail_under = 80
@@ -93,6 +105,10 @@ ignore = [
 python_version = "3.11"
 strict = true
 plugins = ["pydantic.mypy"]
+
+[[tool.mypy.overrides]]
+module = "jpype"
+ignore_missing_imports = true
 
 [tool.bandit]
 exclude_dirs = ["app/tests"]

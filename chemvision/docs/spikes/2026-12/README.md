@@ -8,22 +8,15 @@ code standards. Copy the ideas into properly written, tested modules, then delet
 
 | File | What it is |
 |---|---|
-| `opsin_worker.py` | Child process: one JSON string per input line, one JSON result per output line. Runs OPSIN on a Java runtime installed by pip |
-| `opsin_service.py` | Parent side: one child, a lock, a 2 s deadline, kill and restart |
-| `repo_cases.json` | The 9 names this repo already used as examples, with their structures |
 | `trivial.tsv` | 82 everyday names. Structures were written by hand; quinine, atorvastatin and similar stereo is unchecked |
-| `pubchem4000.tsv.gz` | The PubChem sample behind the numbers: 4,000 molecules, 106 of them without a name. Name to structure uses the first 3,000 named rows; structure to name uses all 4,000 |
 
-Tested on Python 3.11 with `jdk4py==25.0.5.1 py2opsin==1.3.0 jpype1==1.8.1 rdkit==2026.9.3`. No system Java needed.
+Session 2 built the rest: the worker and its parent are now `backend/app/services/opsin_worker.py` and `opsin.py`, and
+the samples are in [`backend/app/tests/data`](../../../backend/app/tests/data/README.md). For the 3,000 names, fixing the
+spacing alone moved exact matches from 91.1% to 97.9%. The old `.lower()` cut them from 2,936 to 1,889.
 
-The PubChem sample comes from the Hugging Face dataset `hheiden/PubChem-124M-SMILES-SELFIES-InChI-IUPAC` (CC0), because
-PubChem itself is blocked from cloud sessions. The ESOL names (1,128, columns `Compound ID` and `smiles`) are in
+The ESOL names (1,128, columns `Compound ID` and `smiles`) are in
 <https://raw.githubusercontent.com/deepchem/deepchem/master/datasets/delaney-processed.csv>. Check that file's licence
 before copying it into the repo.
-
-- The worker and service do not clean up names; the caller has to. Before parsing, collapse whitespace to one space and turn `;` into `; `. On 3,000 PubChem names this alone moved exact matches from 91.1% to 97.9%.
-- Never change upper or lower case. The current `.lower()` cut exact matches from 2,936 to 1,889 of 3,000.
-- Do not call `py2opsin()` from the web server. Under 8 threads it returned the wrong molecule for 23 of 48 calls. The package is used here only because it carries the OPSIN jar.
 
 ## structure_to_name
 

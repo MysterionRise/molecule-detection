@@ -1,0 +1,130 @@
+"""Tests for running the worker process: time limits, crashes and restarts.
+
+Small scripts stand in for the real worker, so that they can misbehave on demand.
+"""
+
+import os
+import signal
+import sys
+import threading
+import time
+from collections.abc import Callable, Iterator
+from concurrent.futures import ThreadPoolExecutor
+
+import pytest
+
+from app.services.errors import EngineUnavailableError, NameTooComplexError
+from app.services.opsin import OpsinEngine
+
+FAKE_WORKER = """
+import json, os, sys, time
+print('{"status": "ready"}', flush=True)
+for line in sys.stdin:
+    name = json.loads(line)
+    if name == "hang":
+        time.sleep(60)
+    if name == "crash":
+        os._exit(1)
+    if name == "slow":
+        time.sleep(0.5)
+    print(json.dumps({"status": "ok", "name": name, "pid": os.getpid()}), flush=True)
+"""
+
+EngineFactory = Callable[..., OpsinEngine]
+
+
+@pytest.fixture
+def make_engine() -> Iterator[EngineFactory]:
+    engines: list[OpsinEngine] = []
+
+    def make(
+        script: str = FAKE_WORKER,
+        timeout: float = 5,
+        startup_timeout: float = 10,
+        queue_timeout: float = 10,
+    ) -> OpsinEngine:
+        command = [sys.executable, "-c", script]
+        engines.append(OpsinEngine(timeout, startup_timeout, queue_timeout, command))
+        return engines[-1]
+
+    yield make
+    for engine in engines:
+        engine.stop()
+
+
+def test_one_process_serves_many_names(make_engine: EngineFactory) -> None:
+    engine = make_engine()
+    replies = [engine.convert(name) for name in ("a", "b\nc", "\N{GREEK SMALL LETTER ALPHA}")]
+    assert [reply["name"] for reply in replies] == ["a", "b\nc", "\N{GREEK SMALL LETTER ALPHA}"]
+    assert len({reply["pid"] for reply in replies}) == 1
+
+
+def test_slow_name_is_stopped_and_the_next_one_works(make_engine: EngineFactory) -> None:
+    engine = make_engine(timeout=0.5)
+    first = engine.convert("a")["pid"]
+
+    started = time.monotonic()
+    with pytest.raises(NameTooComplexError):
+        engine.convert("hang")
+    assert time.monotonic() - started < 3
+
+    assert engine.convert("b")["pid"] != first
+
+
+def test_crash_is_reported_and_the_next_name_works(make_engine: EngineFactory) -> None:
+    engine = make_engine()
+    with pytest.raises(NameTooComplexError):
+        engine.convert("crash")
+    assert engine.convert("b")["name"] == "b"
+
+
+def test_worker_that_died_while_idle_is_replaced(make_engine: EngineFactory) -> None:
+    engine = make_engine()
+    pid = engine.convert("a")["pid"]
+    os.kill(pid, signal.SIGKILL)
+    time.sleep(0.2)
+    assert engine.convert("b")["pid"] != pid
+
+
+@pytest.mark.parametrize(
+    "script",
+    [
+        "raise SystemExit('Java is missing')",
+        'print(\'{"status": "broken"}\', flush=True); import time; time.sleep(60)',
+        "import time; time.sleep(60)",
+    ],
+    ids=["exits", "says it is broken", "never gets ready"],
+)
+def test_worker_that_does_not_start(make_engine: EngineFactory, script: str) -> None:
+    engine = make_engine(script, startup_timeout=0.5)
+    engine.warm_up()  # must not raise: the server has to start without the engine
+    with pytest.raises(EngineUnavailableError):
+        engine.convert("a")
+
+
+def test_busy_engine_gives_up_waiting(make_engine: EngineFactory) -> None:
+    engine = make_engine(queue_timeout=0.1)
+    engine.warm_up()
+    slow = threading.Thread(target=engine.convert, args=("slow",))
+    slow.start()
+    time.sleep(0.1)
+    with pytest.raises(EngineUnavailableError):
+        engine.convert("a")
+    slow.join()
+    assert engine.convert("a")["name"] == "a"
+
+
+def test_parallel_calls_get_their_own_answers(make_engine: EngineFactory) -> None:
+    engine = make_engine()
+    names = [f"name {number}" for number in range(200)]
+    with ThreadPoolExecutor(16) as pool:
+        assert [reply["name"] for reply in pool.map(engine.convert, names)] == names
+
+
+def test_stop_can_be_repeated_and_undone(make_engine: EngineFactory) -> None:
+    engine = make_engine()
+    engine.stop()
+    first = engine.convert("a")["pid"]
+    engine.stop()
+    engine.stop()
+    assert engine.convert("a")["pid"] != first

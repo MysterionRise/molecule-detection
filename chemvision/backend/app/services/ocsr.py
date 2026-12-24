@@ -1,19 +1,9 @@
-"""Optical Chemical Structure Recognition (OCSR) service."""
+"""Optical chemical structure recognition (OCSR): reading a molecule from an image."""
+
+from app.models.schemas import StructureResponse
+from app.services.errors import NotAvailableYetError
 
 
-def image_to_smiles(image_bytes: bytes) -> str | None:
-    """
-    Extract SMILES notation from a molecular structure image.
-
-    Phase 1: Not implemented (returns None).
-    Phase 2: Will implement baseline image-to-sequence model.
-    Phase 3: Will use production-quality ViT/CNN hybrid.
-
-    Args:
-        image_bytes: Raw image bytes (PNG or JPEG)
-
-    Returns:
-        SMILES string if recognition successful, None otherwise
-    """
-    # Phase 1: Not implemented
-    return None
+def image_to_structure(image_bytes: bytes) -> StructureResponse:
+    """Convert an image to a structure. Planned for session 5 of docs/ROADMAP.md."""
+    raise NotAvailableYetError("Image to structure is not available yet.")

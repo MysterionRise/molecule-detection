@@ -29,6 +29,11 @@ class Settings(BaseSettings):
         default=10 * 1024 * 1024,  # 10 MB
         description="Maximum upload size in bytes",
     )
+    name_timeout_seconds: float = Field(
+        default=2.0,
+        gt=0,
+        description="How long one name may take to read. Ordinary names take a few milliseconds",
+    )
 
 
 settings = Settings()

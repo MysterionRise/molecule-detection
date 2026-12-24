@@ -1,48 +1,123 @@
 """Tests for conversion endpoints."""
 
+import asyncio
+import threading
+from unittest.mock import patch
+
+import pytest
 from fastapi.testclient import TestClient
+from httpx import ASGITransport, AsyncClient
+from rdkit import Chem
+
+from app.main import app
+from app.services import naming
+from app.services.errors import EngineUnavailableError
 
 
 class TestNameToStructure:
     """Tests for name-to-structure endpoint."""
 
-    def test_demo_case_isopentane(self, client: TestClient) -> None:
-        """Test the demo case for isopentane."""
-        response = client.post(
-            "/api/name-to-structure",
-            json={"name": "isopentane"},
-        )
+    def test_returns_structure_and_drawing(self, client: TestClient) -> None:
+        """Test a systematic name."""
+        response = client.post("/api/name-to-structure", json={"name": "2-methylbutane"})
 
         assert response.status_code == 200
         data = response.json()
-        assert data["smiles"] == "CC(C)CC"
-        assert data["source"] == "demo"
+        assert data["svg"].count("<svg") == 1
+        del data["svg"]
+        assert data == {
+            "smiles": "CCC(C)C",
+            "inchikey": "QWTDNUCVQCZILF-UHFFFAOYSA-N",
+            "warnings": [],
+            "source": "tool",
+        }
 
-    def test_demo_case_case_insensitive(self, client: TestClient) -> None:
-        """Test that name matching is case-insensitive."""
-        response = client.post(
-            "/api/name-to-structure",
-            json={"name": "IsoPentane"},
-        )
+    def test_warnings_are_passed_on(self, client: TestClient) -> None:
+        """Test a name that fits several molecules."""
+        response = client.post("/api/name-to-structure", json={"name": "chlorobutane"})
 
         assert response.status_code == 200
-        data = response.json()
-        assert data["smiles"] == "CC(C)CC"
+        assert "more than one molecule" in response.json()["warnings"][0]
 
-    def test_unknown_name_returns_501(self, client: TestClient) -> None:
-        """Test that unknown names return 501 Not Implemented."""
-        response = client.post(
-            "/api/name-to-structure",
-            json={"name": "some-unknown-molecule"},
-        )
+    @pytest.mark.parametrize(
+        ("name", "error_code"),
+        [
+            ("some-unknown-molecule", "NAME_NOT_RECOGNIZED"),
+            ("   ", "NAME_NOT_RECOGNIZED"),
+            ("dimethylchloranuide", "INVALID_STRUCTURE"),
+            ("kiliane", "STRUCTURE_TOO_LARGE"),
+        ],
+    )
+    def test_names_without_a_result_return_422(
+        self, client: TestClient, name: str, error_code: str
+    ) -> None:
+        """Test that a problem with the name is reported as one, with the reason."""
+        response = client.post("/api/name-to-structure", json={"name": name})
 
-        assert response.status_code == 501
-        data = response.json()
-        assert "detail" in data
-        error = data["detail"]
-        assert error["error_code"] == "NOT_IMPLEMENTED"
-        assert "correlation_id" in error
-        assert isinstance(error["correlation_id"], str)
+        assert response.status_code == 422
+        error = response.json()["detail"]
+        assert error["error_code"] == error_code
+        assert error["message"]
+        assert error["correlation_id"] == response.headers["X-Correlation-ID"]
+
+    def test_broken_engine_returns_503(self, client: TestClient) -> None:
+        """Test that a problem on our side is not blamed on the name."""
+        with patch.object(naming.engine, "convert", side_effect=EngineUnavailableError()):
+            response = client.post("/api/name-to-structure", json={"name": "ethanol"})
+
+        assert response.status_code == 503
+        assert response.json()["detail"]["error_code"] == "ENGINE_UNAVAILABLE"
+
+    async def test_parallel_requests_get_their_own_answers(self) -> None:
+        """Test 16 requests at a time, with a different molecule in each."""
+        stems = ["pent", "hex", "hept", "oct", "non", "dec", "undec", "dodec"]
+        endings = {"ane": "", "an-1-ol": "O", "an-1-amine": "N", "ane-1-thiol": "S"}
+        expected = {
+            stem + ending: "C" * carbons + atom
+            for carbons, stem in enumerate(stems, start=5)
+            for ending, atom in endings.items()
+        }
+
+        transport = ASGITransport(app=app)
+        async with AsyncClient(transport=transport, base_url="http://test") as client:
+            limit = asyncio.Semaphore(16)
+
+            async def convert(name: str) -> str:
+                async with limit:
+                    response = await client.post("/api/name-to-structure", json={"name": name})
+                return str(response.json()["smiles"])
+
+            for _ in range(3):
+                answers = await asyncio.gather(*map(convert, expected))
+                assert dict(zip(expected, answers, strict=True)) == {
+                    name: Chem.MolToSmiles(Chem.MolFromSmiles(smiles))
+                    for name, smiles in expected.items()
+                }
+
+    async def test_slow_name_does_not_block_other_requests(self) -> None:
+        """Test that the server still answers while a name is being read."""
+        started = threading.Event()
+        finish = threading.Event()
+
+        def wait(name: str) -> None:
+            started.set()
+            finish.wait(timeout=10)
+            raise EngineUnavailableError()
+
+        transport = ASGITransport(app=app)
+        async with AsyncClient(transport=transport, base_url="http://test") as client:
+            with patch.object(naming.engine, "convert", side_effect=wait):
+                slow = asyncio.create_task(
+                    client.post("/api/name-to-structure", json={"name": "slow"})
+                )
+                await asyncio.to_thread(started.wait, 10)
+                health = await client.get("/health")
+                still_running = not slow.done()
+                finish.set()
+                assert (await slow).status_code == 503
+
+        assert health.status_code == 200
+        assert still_running
 
     def test_validation_empty_name(self, client: TestClient) -> None:
         """Test that empty name fails validation."""
@@ -58,7 +133,7 @@ class TestStructureToName:
     """Tests for structure-to-name endpoint."""
 
     def test_returns_501_not_implemented(self, client: TestClient) -> None:
-        """Test that structure-to-name returns 501 in Phase 1."""
+        """Test that structure-to-name returns 501."""
         response = client.post(
             "/api/structure-to-name",
             json={"smiles": "CC(C)CC"},
@@ -85,7 +160,7 @@ class TestImageToStructure:
     """Tests for image-to-structure endpoint."""
 
     def test_returns_501_not_implemented(self, client: TestClient) -> None:
-        """Test that image-to-structure returns 501 in Phase 1."""
+        """Test that image-to-structure returns 501."""
         # Create a minimal PNG file (1x1 transparent pixel)
         png_bytes = (
             b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01"

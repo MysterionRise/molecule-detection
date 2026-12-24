@@ -11,7 +11,7 @@ class TestGlobalExceptionHandler:
     def test_unhandled_exception_returns_500(self, client: TestClient) -> None:
         """Test that unhandled exceptions return 500 status."""
         # We'll use a mock to force an exception in an endpoint
-        with patch("app.services.naming.name_to_smiles", side_effect=RuntimeError("Test error")):
+        with patch("app.services.naming.name_to_structure", side_effect=RuntimeError("Test error")):
             response = client.post(
                 "/api/name-to-structure",
                 json={"name": "test"},
@@ -21,7 +21,7 @@ class TestGlobalExceptionHandler:
 
     def test_exception_response_format(self, client: TestClient) -> None:
         """Test that exception response has correct format."""
-        with patch("app.services.naming.name_to_smiles", side_effect=RuntimeError("Test error")):
+        with patch("app.services.naming.name_to_structure", side_effect=RuntimeError("Test error")):
             response = client.post(
                 "/api/name-to-structure",
                 json={"name": "test"},
@@ -35,7 +35,7 @@ class TestGlobalExceptionHandler:
 
     def test_exception_includes_correlation_id(self, client: TestClient) -> None:
         """Test that exceptions include correlation ID."""
-        with patch("app.services.naming.name_to_smiles", side_effect=RuntimeError("Test error")):
+        with patch("app.services.naming.name_to_structure", side_effect=RuntimeError("Test error")):
             response = client.post(
                 "/api/name-to-structure",
                 json={"name": "test"},
@@ -74,7 +74,7 @@ class TestCorrelationIdMiddleware:
             json={"name": "unknown-molecule"},
             headers={"X-Correlation-ID": test_id},
         )
-        assert response.status_code == 501
+        assert response.status_code == 422
         # Header should have the ID
         assert response.headers["X-Correlation-ID"] == test_id
         # Error body should also have it
@@ -110,7 +110,9 @@ class TestEndpointExceptionHandling:
 
     def test_name_to_structure_handles_service_error(self, client: TestClient) -> None:
         """Test name-to-structure handles service errors gracefully."""
-        with patch("app.services.naming.name_to_smiles", side_effect=ValueError("Invalid input")):
+        with patch(
+            "app.services.naming.name_to_structure", side_effect=ValueError("Invalid input")
+        ):
             response = client.post(
                 "/api/name-to-structure",
                 json={"name": "test"},
@@ -138,7 +140,7 @@ class TestEndpointExceptionHandling:
             b"\x00\x00\x05\x00\x01\r\n-\xb4\x00\x00\x00\x00IEND\xaeB`\x82"
         )
         with patch(
-            "app.services.ocsr.image_to_smiles", side_effect=ValueError("Image processing error")
+            "app.services.ocsr.image_to_structure", side_effect=ValueError("Image processing error")
         ):
             response = client.post(
                 "/api/image-to-structure",

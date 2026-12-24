@@ -27,7 +27,7 @@ class NameToStructureRequest(BaseModel):
     """Request to convert IUPAC name to SMILES."""
 
     name: str = Field(
-        description="IUPAC chemical name",
+        description="Chemical name",
         min_length=1,
         max_length=500,
         examples=["isopentane", "3,4-dimethylhexane"],
@@ -37,9 +37,16 @@ class NameToStructureRequest(BaseModel):
 class StructureResponse(BaseModel):
     """Response containing a molecular structure."""
 
-    smiles: str = Field(description="SMILES notation of the molecule")
-    source: Literal["demo", "ml", "tool"] = Field(
-        description="Source of the conversion (demo/ml/tool)"
+    smiles: str = Field(description="Canonical SMILES notation of the molecule")
+    inchikey: str | None = Field(
+        description="InChIKey, or null if InChI cannot describe the molecule"
+    )
+    svg: str = Field(description="Drawing of the molecule, as an SVG document")
+    warnings: list[str] = Field(
+        default_factory=list, description="Reasons to check the result with extra care"
+    )
+    source: Literal["ml", "tool"] = Field(
+        description="How it was found: a trained model (ml) or a rule-based program (tool)"
     )
 
 
@@ -59,6 +66,6 @@ class NameResponse(BaseModel):
     """Response containing an IUPAC name."""
 
     name: str = Field(description="IUPAC chemical name")
-    source: Literal["demo", "ml", "tool"] = Field(
-        description="Source of the conversion (demo/ml/tool)"
+    source: Literal["ml", "tool"] = Field(
+        description="How it was found: a trained model (ml) or a rule-based program (tool)"
     )
