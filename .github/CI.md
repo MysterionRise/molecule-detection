@@ -8,7 +8,7 @@ Two workflows run on GitHub Actions: on every push to `master`, `main`, `develop
 |---|---|
 | Backend Tests | `ruff` lint and format, `mypy` in strict mode, `pytest` with at least 80% coverage, on Python 3.11 |
 | Frontend Tests | ESLint, Vitest with at least 80% coverage, production build with type checking, on Node 24 |
-| Docker Build | Builds both production images, requests a page from each and waits until Docker reports them healthy. Then runs `make dev` and requests a page from ports 3000 and 8000 |
+| Docker Build | Builds both production images, requests a page from each, converts a name and waits until Docker reports them healthy. Then runs `make dev` and does the same on ports 3000 and 8000, without the health check |
 
 ## Security Scans (`workflows/security.yml`)
 

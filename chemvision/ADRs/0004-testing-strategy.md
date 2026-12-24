@@ -56,7 +56,9 @@ We follow the testing pyramid with emphasis on:
 - Focus on edge cases and error handling
 
 **Files:**
-- `test_naming_service.py` - Chemical naming conversion logic
+- `test_naming_service.py` - Names to structures with the real engine, including 3,000 PubChem names
+- `test_opsin_engine.py` - Time limits, crashes and restarts of the engine process
+- `test_structures.py` - Checking and drawing molecules
 - `test_ocsr_service.py` - Image recognition service
 - `test_config.py` - Configuration validation
 
@@ -103,6 +105,7 @@ fail_under = 80  # in [tool.coverage.report]
 - `tests/components/StructureToNameForm.test.tsx`
 - `tests/components/ImageToStructureForm.test.tsx`
 - `tests/components/ResultCard.test.tsx`
+- `tests/components/StructureResult.test.tsx`
 - `tests/components/Tabs.test.tsx`
 
 #### Test Configuration

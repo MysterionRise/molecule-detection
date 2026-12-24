@@ -1,6 +1,6 @@
 # ChemVision roadmap
 
-Written 2026-12-23. This replaces the Phase 2 and Phase 3 lists in `chemvision/README.md`.
+Written 2026-12-23, updated 2026-12-24 after session 2. This replaces the Phase 2 and Phase 3 lists in `chemvision/README.md`.
 
 ## Goal
 
@@ -16,10 +16,9 @@ three conversions. What 1.0 gives us is a finished, trustworthy app and a base f
 
 ## Where the project stands
 
-- The app is a sound shell: FastAPI, Next.js, 62 backend and 63 frontend tests, all passing.
-- One conversion works: `isopentane`. Everything else returns "not yet implemented", including the example in the root README.
-- Since session 1, `make dev` works from a fresh clone, and CI and the security scans run on every pull request. Dependabot starts once the work is on `master`.
-- The tests check one molecule. A rigged engine that is right only for isopentane passed all 62 backend tests.
+- Name to structure works for systematic names, with a drawing, an InChIKey and warnings. The other two tabs say that they are not available yet.
+- `make dev` works from a fresh clone. CI, the security scans and Dependabot are running.
+- The backend tests run the real engine. They compare molecules, and they repeat the 3,000-name measurement below.
 - `structure2name/` is an unfinished 2021 Java stub. Its 7 test names are worth keeping.
 
 ## What the engines can do
@@ -56,16 +55,15 @@ You can stop after session 2, 4 or 7 and still have something complete. Prototyp
 - The first container scan found flaws in tools that came with the base images. Those tools are gone from both images.
 - The missing API client tests exist, the local scripts and commit hooks work, and the docs match the code.
 
-### 2. Name to structure works
+### 2. Name to structure works (done 2026-12-24)
 
-- Run OPSIN as one long-lived child process, off the event loop, with a 2 s limit and restart.
-- Replace `str | None` with a typed result, and separate "could not read this name" (422) from "engine unavailable" (503).
-- Clean up names only as the spike README describes: fix the spacing (91% to 98% exact) and remove `.lower()`, which makes OPSIN return wrong molecules.
-- Pass every result through RDKit. Return canonical SMILES, InChIKey, a drawing and OPSIN's warnings.
-- Add test cases that compare molecules rather than text, starting with `repo_cases.json`.
-- Make the name tab the default.
+- OPSIN and RDKit share one long-lived child process with a 2 s limit and a restart. RDKit was meant to run in the server, but a 7-letter name (`diliane`, 2,000 atoms) takes it 23 s to draw. See [ADR 0005](../ADRs/0005-name-engine.md).
+- Molecules of more than 500 atoms are refused. That limit was not planned.
+- "This name has no result" (422) and "the engine does not work" (503) are separate errors.
+- Only the spacing of a name is changed. A test covers a name that gives a wrong molecule in lower case.
+- The name tab is the first one, and every result has a drawing.
 
-**Done when** all 9 repo cases pass in CI, at least 97% of the 3,000 saved PubChem names are exact, 16 parallel requests give no wrong answers, and the user sees a drawing for every result.
+**Result:** all 9 repo cases pass in CI. 2,936 of the 3,000 PubChem names (97.9%) are exact; the test fails below 97%. 16 requests at a time gave the right answers.
 
 ### 3. Everyday names
 
