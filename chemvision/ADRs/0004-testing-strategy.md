@@ -39,7 +39,7 @@ We follow the testing pyramid with emphasis on:
 ```
         /\
        /  \
-      / E2E \          (Future: Playwright/Cypress)
+      / E2E \          (Playwright)
      /--------\
     /Integration\      (API endpoint tests)
    /--------------\
@@ -56,9 +56,10 @@ We follow the testing pyramid with emphasis on:
 - Focus on edge cases and error handling
 
 **Files:**
-- `test_naming_service.py` - Names to structures with the real engine, including 3,000 PubChem names
+- `test_naming_service.py` - Names to structures with the real engine, including 3,000 PubChem and 1,128 ESOL names
 - `test_opsin_engine.py` - Time limits, crashes and restarts of the engine process
 - `test_opsin_worker.py` - The process itself, without Java
+- `test_synonyms.py` - The table of everyday names
 - `test_stereo.py` - Which names say more than SMILES can show
 - `test_structures.py` - Checking and drawing molecules
 - `test_ocsr_service.py` - Image recognition service
@@ -125,6 +126,18 @@ coverage: {
 }
 ```
 
+### Browser Tests
+
+`frontend/e2e/` drives the real app with Playwright, in Chromium on a desktop and a phone screen. The tests start the
+backend and the production build of the frontend, and nothing is mocked. They cover what the other layers cannot see:
+that the drawing really appears, the keyboard, the clipboard, and that nothing is wider than the screen.
+
+```bash
+make test-e2e
+```
+
+They cover the name tab. The other tabs follow when they work.
+
 ### Testing Tools
 
 | Layer | Backend | Frontend |
@@ -144,6 +157,7 @@ backend/app/tests/
 ├── test_health.py           # Health endpoint
 ├── test_convert_endpoints.py # API endpoints
 ├── test_naming_service.py   # Naming service unit tests
+├── test_synonyms.py         # Table of everyday names
 ├── test_ocsr_service.py     # OCSR service unit tests
 ├── test_config.py           # Configuration tests
 └── test_exception_handler.py # Error handling tests
@@ -159,6 +173,9 @@ frontend/tests/
     ├── ImageToStructureForm.test.tsx
     ├── ResultCard.test.tsx
     └── Tabs.test.tsx
+
+frontend/e2e/
+└── name-to-structure.spec.ts # Browser tests
 ```
 
 ### CI Integration
@@ -171,9 +188,10 @@ uv run pytest --cov-fail-under=80
 
 # Frontend
 pnpm test:coverage
+pnpm test:e2e
 ```
 
-Both jobs fail below 80% coverage.
+The first two fail below 80% coverage.
 
 ## Consequences
 
@@ -200,11 +218,10 @@ Both jobs fail below 80% coverage.
 
 ## Future Considerations
 
-1. **E2E Tests**: Add Playwright or Cypress for full user journey testing
-2. **Visual Regression**: Chromatic or Percy for UI change detection
-3. **Performance Tests**: Artillery or k6 for load testing
-4. **Mutation Testing**: Stryker or mutmut to verify test effectiveness
-5. **Contract Tests**: Pact for API consumer/provider contracts
+1. **Visual Regression**: Chromatic or Percy for UI change detection
+2. **Performance Tests**: Artillery or k6 for load testing
+3. **Mutation Testing**: Stryker or mutmut to verify test effectiveness
+4. **Contract Tests**: Pact for API consumer/provider contracts
 
 ## References
 

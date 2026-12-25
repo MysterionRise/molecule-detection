@@ -9,7 +9,7 @@ ChemVision is a web application for molecular structure recognition and chemical
 - **Name → Structure**: Convert IUPAC chemical names to SMILES
 - **Structure → Name**: Generate IUPAC names from SMILES
 
-Early version: Name → Structure works, through OPSIN and RDKit. The other two return HTTP 501. The plan, split into sessions, is in `chemvision/docs/ROADMAP.md`.
+Early version: Name → Structure works, through OPSIN, RDKit and a table of everyday names from ChEBI. The other two return HTTP 501. The plan, split into sessions, is in `chemvision/docs/ROADMAP.md`.
 
 ## Repository Structure
 
@@ -25,7 +25,7 @@ chemvision/
 ├── ml/            # Empty placeholder
 ├── ops/           # Docker Compose configuration
 ├── docs/          # ROADMAP.md, spikes/ (prototypes and test samples), older reports
-├── ADRs/          # Architecture Decision Records (0001–0005)
+├── ADRs/          # Architecture Decision Records (0001–0006)
 └── SECURITY.md    # Security policy and vulnerability reporting
 ```
 
@@ -36,6 +36,7 @@ Needs [uv](https://docs.astral.sh/uv/), Node 24 with Corepack (pnpm's version is
 ```bash
 make dev      # Start frontend (3000) + backend (8000) with Docker Compose
 make test     # Run all tests (backend pytest + frontend vitest)
+make test-e2e # Test the whole app in a browser (Playwright)
 make lint     # Run all linters (ruff check and format check, mypy, eslint)
 make fmt      # Format all code (ruff format, prettier)
 make build    # Build Docker images
@@ -60,12 +61,14 @@ cd chemvision/frontend
 pnpm test        # Watch mode
 pnpm test --run  # Single run
 pnpm test:coverage  # Single run with the 80% coverage gate, as in CI
+pnpm test:e2e    # Browser tests; starts the backend and a production build, or uses running ones
 ```
 
 ### Testing Standards
 
-- **Backend**: 80%+ coverage enforced via `pyproject.toml`. Tests cover endpoints, services, config, and error handling. Uses pytest-asyncio (`asyncio_mode = "auto"`). Chemistry tests run the real engine and compare molecules, not SMILES text; `TestAccuracy` checks 3,000 PubChem names (about 13 s). The rate limiter is reset before every test.
+- **Backend**: 80%+ coverage enforced via `pyproject.toml`. Tests cover endpoints, services, config, and error handling. Uses pytest-asyncio (`asyncio_mode = "auto"`). Chemistry tests run the real engine and compare molecules, not SMILES text; `TestAccuracy` checks 3,000 PubChem and 1,128 ESOL names (about 20 s). The rate limiter is reset before every test.
 - **Frontend**: 80%+ coverage enforced by `pnpm test:coverage` (thresholds in `vitest.config.mts`). Tests cover all form components, ResultCard, tabs, API client, and main page. Uses @testing-library/react and jsdom.
+- **Browser**: `frontend/e2e/` tests the name tab with Playwright, without mocks. Playwright's version is pinned.
 - **ADR 0004** (`ADRs/0004-testing-strategy.md`) documents the full testing strategy.
 
 ## Architecture
@@ -75,7 +78,8 @@ pnpm test:coverage  # Single run with the 80% coverage gate, as in CI
 - **Routers**: `backend/app/routers/convert.py` - Three conversion endpoints
 - **Services**: `backend/app/services/` - Business logic (naming.py, ocsr.py). They return a response model or raise a `ConversionError` (errors.py), which carries the HTTP status, code and message
 - **Name engine**: `opsin.py` starts, times and restarts one child process, `opsin_worker.py`, which runs OPSIN (Java, through JPype) and RDKit (`structures.py`). Do not import RDKit in the web server: it can hang on large molecules. See ADR 0005
-- **Names**: fix only the spacing. Changing the case makes OPSIN return wrong molecules
+- **Everyday names**: `synonyms.py` looks them up in `app/data/synonyms.tsv.gz`. Do not edit that file: `scripts/build_synonyms.py` builds it from ChEBI, and `scripts/preferred_names.tsv` holds corrections. `opsin_worker.py` decides between OPSIN and the table. See ADR 0006
+- **Names**: before OPSIN, fix only the spacing. Changing the case makes OPSIN return wrong molecules
 - **Schemas**: `backend/app/models/schemas.py` - Pydantic request/response models
 - **Config**: `backend/app/core/config.py` - Environment-based settings via pydantic-settings
 - **Middleware**: Correlation ID tracking via structlog context vars
@@ -85,14 +89,14 @@ pnpm test:coverage  # Single run with the 80% coverage gate, as in CI
 ### Frontend (Next.js)
 - **Entry point**: `frontend/app/page.tsx` - Main tabbed interface
 - **Forms**: `frontend/components/forms/` - One form per conversion type (React Hook Form + Zod validation)
-- **Results**: `frontend/components/results/` - `ResultCard` (copy/download) and `StructureResult` (drawing, warnings, InChIKey)
+- **Results**: `frontend/components/results/` - `ResultCard` (copy/download) and `StructureResult` (drawing, warnings, InChIKey, link to ChEBI)
 - **UI Components**: `frontend/components/ui/` - shadcn/ui base components (Tailwind Merge, CVA, Lucide React icons)
 - **API Client**: `frontend/lib/api.ts` - API client with `ApiError` class
 - **Path alias**: `@/*` maps to project root
 - **Test setup**: `frontend/tests/setup.ts` - Testing Library configuration
 
 ### API Endpoints
-- `POST /api/name-to-structure` - Chemical name → SMILES, InChIKey, SVG drawing and warnings. 422 if the name has no result, 503 if the engine is down
+- `POST /api/name-to-structure` - Chemical name → SMILES, InChIKey, SVG drawing and warnings. 422 if the name has no result or several, 503 if the engine is down
 - `POST /api/structure-to-name` - SMILES → chemical name (501 for now)
 - `POST /api/image-to-structure` - Image → structure (501 for now)
 - `GET /health` - Health check
@@ -134,7 +138,7 @@ Unhandled exceptions return the same fields without the `detail` wrapper. Valida
 ## Key Configuration Files
 
 - `chemvision/Makefile` - Development commands
-- `chemvision/ADRs/` - Architecture Decision Records (0001–0005)
+- `chemvision/ADRs/` - Architecture Decision Records (0001–0006)
 - `chemvision/ops/docker-compose.yml` - Local development setup
 - `.github/workflows/ci.yml` - CI pipeline definition
 - `.github/workflows/security.yml` - Security scans

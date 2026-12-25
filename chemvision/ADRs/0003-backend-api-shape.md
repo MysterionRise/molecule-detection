@@ -2,7 +2,7 @@
 
 **Date**: 2025-01-15
 
-**Status**: Accepted. Updated 2026-12-24 with the drawing, InChIKey and warnings, and the codes for names without a result
+**Status**: Accepted. Updated 2026-12-24 with the drawing, InChIKey and warnings, and the codes for names without a result, and 2026-12-25 with everyday names
 
 ## Context
 
@@ -19,7 +19,8 @@ The backend API needs to support three conversion operations with clear contract
 ```
 POST /api/name-to-structure
 Request:  { "name": string }
-Response: { "smiles": string, "inchikey": string|null, "svg": string, "warnings": string[], "source": "ml"|"tool" }
+Response: { "smiles": string, "inchikey": string|null, "svg": string, "warnings": string[], "source": "ml"|"tool"|"synonym",
+            "synonym": { "id": string, "name": string, "url": string }|null }
 
 POST /api/structure-to-name
 Request:  { "smiles": string }
@@ -27,7 +28,8 @@ Response: { "name": string, "source": "ml"|"tool" }
 
 POST /api/image-to-structure
 Request:  multipart/form-data with "image" field
-Response: { "smiles": string, "inchikey": string|null, "svg": string, "warnings": string[], "source": "ml"|"tool" }
+Response: { "smiles": string, "inchikey": string|null, "svg": string, "warnings": string[], "source": "ml"|"tool"|"synonym",
+            "synonym": null }
 
 GET /health
 Response: { "status": "ok" }
@@ -48,7 +50,7 @@ All errors follow a standard shape:
 
 **Error Codes**:
 - `NOT_IMPLEMENTED`: Not available yet (HTTP 501)
-- `NAME_NOT_RECOGNIZED`, `INVALID_STRUCTURE`, `STRUCTURE_TOO_LARGE`, `NAME_TOO_COMPLEX`: This name has no result (HTTP 422)
+- `NAME_NOT_RECOGNIZED`, `NAME_AMBIGUOUS`, `INVALID_STRUCTURE`, `STRUCTURE_TOO_LARGE`, `NAME_TOO_COMPLEX`: This name has no result (HTTP 422)
 - `ENGINE_UNAVAILABLE`: The engine does not work (HTTP 503)
 - `INVALID_IMAGE_TYPE`: Wrong file format (HTTP 400)
 - `CONVERSION_ERROR`: Processing failed (HTTP 500)

@@ -28,7 +28,7 @@ lines and reads JSON lines back (`app/services/opsin.py`).
 **Errors say whose problem it is.** 422 means that this name has no result, and trying again will not help. 503 means that the
 engine does not work.
 
-**The only change to a name is its spacing.** Lower case looks harmless, but it makes OPSIN read
+**The only change to a name for OPSIN is its spacing.** Lower case looks harmless, but it makes OPSIN read
 `2-fluoro-N-pentan-2-ylacetamide` as a different molecule without a warning.
 
 **The API adds a warning when SMILES cannot show what the name says.** For `rac-` and `rel-` names, OPSIN's plain SMILES
@@ -49,7 +49,7 @@ some molecules, among them all sulfoxides we tried, although the molecule itself
 
 ## Consequences
 
-- The backend image grows by about 260 MB, and the child process uses about 190 MB of memory.
+- The backend image grows by about 260 MB, and the child process uses about 190 MB of memory, plus about 30 MB for the [table of everyday names](0006-everyday-names.md).
 - Names are read one after another. That is enough for ordinary names. Someone who sends slow names on purpose can keep the engine busy, so public hosting needs a rate limit on this endpoint first. A request waits up to 10 seconds for its turn, or longer when more than 40 are waiting.
 - RDKit lists Pillow as a dependency. We leave it out (`exclude-dependencies` in `pyproject.toml`), because we draw SVG and Pillow had a known flaw without a fix.
 - OPSIN and RDKit can change their answers between versions. `TestAccuracy` fails if fewer than 97% of the 3,000 names are exact.

@@ -7,7 +7,7 @@
 
 > Web application for molecular structure recognition and chemical nomenclature conversion
 
-**Status: early version.** Name → Structure works for systematic (IUPAC) names, and for some everyday ones. The other two conversions return "not available yet" (HTTP 501). The [roadmap](docs/ROADMAP.md) lists what comes next.
+**Status: early version.** Name → Structure works for systematic (IUPAC) names, and for many everyday and trade names. The other two conversions return "not available yet" (HTTP 501). The [roadmap](docs/ROADMAP.md) lists what comes next.
 
 ## What it is for
 
@@ -20,7 +20,7 @@
 
 [OPSIN](https://github.com/dan2097/opsin) reads the names. On 3,000 computer-generated names from PubChem, 97.9% gave exactly the right molecule, including its stereochemistry. 1.6% gave a different molecule without a warning, which is why every result comes with a drawing to check. The other 0.5% gave no result. The backend tests fail if fewer than 97% are exact.
 
-Names that people type are harder. Many everyday and trade names, such as aspirin, are not supported yet.
+Names that people type are harder. OPSIN does not know everyday and trade names, such as aspirin, so we look those up in a table made from [ChEBI](https://www.ebi.ac.uk/chebi/). On the 1,128 names of the ESOL solubility set, 85% gave the right atoms and bonds (55% without the table). 12% gave no result, and 3% gave a different molecule than ESOL does. Most of those are mistakes in ESOL. [ADR 0006](ADRs/0006-everyday-names.md) has the details.
 
 ## Quick Start
 
@@ -65,14 +65,17 @@ curl -X POST http://localhost:8000/api/name-to-structure \
   -d '{"name": "isopentane"}'
 
 # Response, with the drawing shortened:
-# {"smiles": "CCC(C)C", "inchikey": "QWTDNUCVQCZILF-UHFFFAOYSA-N", "svg": "<?xml ...", "warnings": [], "source": "tool"}
+# {"smiles": "CCC(C)C", "inchikey": "QWTDNUCVQCZILF-UHFFFAOYSA-N", "svg": "<?xml ...", "warnings": [], "source": "tool", "synonym": null}
 ```
+
+`source` is `synonym` if the name was found in the table of everyday names. `synonym` then has the `id`, `name` and `url` of the ChEBI entry.
 
 If a name has no result, the response is a 422 with one of these codes in `detail.error_code`:
 
 | Code | Meaning |
 |---|---|
-| `NAME_NOT_RECOGNIZED` | The name could not be read |
+| `NAME_NOT_RECOGNIZED` | The name could not be read, and is not in the table of everyday names |
+| `NAME_AMBIGUOUS` | The name is used for several molecules. The message lists them |
 | `INVALID_STRUCTURE` | The name was read, but the result is not a valid molecule |
 | `STRUCTURE_TOO_LARGE` | The molecule has more than 500 atoms, not counting most hydrogen atoms |
 | `NAME_TOO_COMPLEX` | Reading took longer than 2 seconds |
@@ -106,7 +109,8 @@ curl -X POST http://localhost:8000/api/image-to-structure \
 
 ```bash
 make test        # backend and frontend, both with an 80% coverage minimum
-./run-tests.sh   # the same, plus linters, type checks and a production build
+make test-e2e    # the whole app in a browser, on a desktop and a phone screen
+./run-tests.sh   # the tests of "make test", plus linters, type checks and a production build
 ```
 
 To run one side:
@@ -138,7 +142,7 @@ Run the same checks locally before pushing:
 ./ci-check.sh
 ```
 
-On every pull request, one workflow runs the tests, builds the images and starts `make dev`. A second one scans the code, the dependencies and the images for known vulnerabilities. See [CI.md](../.github/CI.md).
+On every pull request, one workflow runs the tests, also in a browser, builds the images and starts `make dev`. A second one scans the code, the dependencies and the images for known vulnerabilities. See [CI.md](../.github/CI.md).
 
 ## Architecture
 
@@ -146,7 +150,7 @@ ChemVision is a monorepo with clear separation of concerns:
 
 - **Frontend**: Next.js 16 (App Router), TypeScript, Tailwind CSS, shadcn/ui
 - **Backend**: FastAPI (Python 3.11+), Pydantic v2, structured logging
-- **Chemistry**: OPSIN and RDKit in a child process of the backend ([why](ADRs/0005-name-engine.md)). The Java that OPSIN needs is installed with the Python packages
+- **Chemistry**: OPSIN, RDKit and a table of everyday names in a child process of the backend ([why](ADRs/0005-name-engine.md)). The Java that OPSIN needs is installed with the Python packages
 - **Ops**: Docker Compose for local dev, GitHub Actions for CI
 
 See [ADRs](./ADRs) for architectural decision records.
@@ -161,9 +165,10 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
-MIT License - see [LICENSE](./LICENSE)
+MIT License - see [LICENSE](./LICENSE). The [table of everyday names](backend/app/data/README.md) is under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) instead.
 
 ## Acknowledgments
 
 - [OPSIN](https://github.com/dan2097/opsin) and [RDKit](https://www.rdkit.org/) do the chemistry
-- The test names come from [PubChem](https://pubchem.ncbi.nlm.nih.gov/)
+- The everyday names come from [ChEBI](https://www.ebi.ac.uk/chebi/), release 258
+- The test names come from [PubChem](https://pubchem.ncbi.nlm.nih.gov/) and, through [DeepChem](https://github.com/deepchem/deepchem), from the ESOL solubility set

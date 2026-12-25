@@ -1,6 +1,6 @@
 # ChemVision roadmap
 
-Written 2026-12-23, updated 2026-12-24 after session 2. This replaces the Phase 2 and Phase 3 lists in `chemvision/README.md`.
+Written 2026-12-23, updated 2026-12-25 after session 3. This replaces the Phase 2 and Phase 3 lists in `chemvision/README.md`.
 
 ## Goal
 
@@ -16,9 +16,9 @@ three conversions. What 1.0 gives us is a finished, trustworthy app and a base f
 
 ## Where the project stands
 
-- Name to structure works for systematic names, with a drawing, an InChIKey and warnings. The other two tabs say that they are not available yet.
+- Name to structure works for systematic, everyday and trade names, with a drawing, an InChIKey and warnings. The other two tabs say that they are not available yet.
 - `make dev` works from a fresh clone. CI, the security scans and Dependabot are running.
-- The backend tests run the real engine. They compare molecules, and they repeat the 3,000-name measurement below.
+- The backend tests run the real engine. They compare molecules, and they repeat both name measurements below. Browser tests cover the name tab.
 - `structure2name/` is an unfinished 2021 Java stub. Its 7 test names are worth keeping.
 
 ## What the engines can do
@@ -31,7 +31,7 @@ familiar-benchmark results on fresh samples. The ESOL and newer-source figures w
 | Conversion | Engine | Result | Ready? |
 |---|---|---|---|
 | Name to structure | OPSIN 2.10 | 97.9% exact on 3,000 PubChem names. About 1 ms each | Yes |
-| | on everyday and trade names | Right atoms and bonds for 55% of the 1,128 ESOL names; 85% with a synonym table | Needs the table |
+| | with a table of names from ChEBI | Right atoms and bonds for 85% of the 1,128 ESOL names, everyday and trade names among them; 55% without the table | Yes |
 | Structure to name | our 450-line prototype, checked by OPSIN | 78% exact on 4,000 PubChem molecules; 1 wrong name in 3,119 before checking | As a fallback |
 | | Orthonym, Openclatura, NISPO | Authors claim 98 to 99.8%. **We have not run them** | Test first |
 | Image to structure | MolScribe | Right atoms and bonds for 87% of 168 familiar benchmark images and 68% of 250 from newer sources (exact: 82% and 64%). About 1.6 s and 1 GB of memory | As an assistant |
@@ -66,13 +66,17 @@ You can stop after session 2, 4 or 7 and still have something complete. Prototyp
 
 **Result:** all 9 repo cases pass in CI. 2,936 of the 3,000 PubChem names (97.9%) are exact; the test fails below 97%. 16 requests at a time gave the right answers.
 
-### 3. Everyday names
+### 3. Everyday names (done 2026-12-25)
 
-- Add a synonym table for names OPSIN does not know, such as aspirin, hydrogen and trade names. The trial used the table in the PyPI package `chemicals` 1.5.2 (MIT, derived from PubChem), which has at least one wrong entry. ChEBI (CC BY 4.0) is better curated, but we have not measured it.
-- Label these results "matched as a synonym". Word errors so that "not supported" does not read as "you made a typo".
-- Add browser tests for the name tab.
+- A table of 360,000 names from ChEBI answers for names that OPSIN does not know. It beat the PyPI package `chemicals` from the trial, above all on drugs: 70% of 2,039 names against 38%. See [ADR 0006](../ADRs/0006-everyday-names.md).
+- These results say "Matched as a synonym" and link to the ChEBI entry.
+- Official drug names win over OPSIN, which reads some of them as other molecules (`methyldopa`). Names with several meanings (`vitamin D`) list them. Short codes come with a warning.
+- The error for an unknown name now says that our list may be incomplete.
+- Playwright tests the name tab in CI, on a desktop and a phone screen.
 
-**Done when** at least 80% of ESOL names give the right atoms and bonds (55% without the table, 85% in the trial).
+**Result:** 962 of the 1,128 ESOL names (85.3%) give the right atoms and bonds. The test fails below 84%. The PubChem result did not change.
+
+**Left over:** metal complexes such as cisplatin are missing, and a typing mistake gives no result ("Did you mean...?" would help).
 
 ### 4. Structure to name
 
