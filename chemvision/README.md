@@ -20,7 +20,7 @@
 
 [OPSIN](https://github.com/dan2097/opsin) reads the names. On 3,000 computer-generated names from PubChem, 97.9% gave exactly the right molecule, including its stereochemistry. 1.6% gave a different molecule without a warning, which is why every result comes with a drawing to check. The other 0.5% gave no result. The backend tests fail if fewer than 97% are exact.
 
-Names that people type are harder. OPSIN does not know everyday and trade names, such as aspirin, so we look those up in a table made from [ChEBI](https://www.ebi.ac.uk/chebi/). On the 1,128 names of the ESOL solubility set, 85% gave the right atoms and bonds (55% without the table). 12% gave no result, and 3% gave a different molecule than ESOL does. Most of those are mistakes in ESOL. [ADR 0006](ADRs/0006-everyday-names.md) has the details.
+Names that people type are harder. OPSIN does not know everyday and trade names, such as aspirin, so we look those up in a table made from [ChEBI](https://www.ebi.ac.uk/chebi/). On the 1,128 names of the ESOL solubility set, 85% gave the right atoms and bonds (55% without the table). 12% gave no result, and 2% gave a different molecule than ESOL does. Most of those are mistakes in ESOL. [ADR 0006](ADRs/0006-everyday-names.md) has the details.
 
 ## Quick Start
 

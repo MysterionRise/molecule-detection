@@ -71,14 +71,14 @@ You can stop after session 2, 4 or 7 and still have something complete. Prototyp
 
 - A table of 360,000 names from ChEBI answers for names that OPSIN does not know. It beat the PyPI package `chemicals` from the trial, above all on drugs: 70% of 2,039 names against 38%. See [ADR 0006](../ADRs/0006-everyday-names.md).
 - These results say "Matched as a synonym" and link to the ChEBI entry.
-- If OPSIN and ChEBI give different molecules, a rule decides, and the answer says so. The rule comes from 790 such names that AI judges compared without knowing the source: ChEBI's curated names win (`methyldopa`), and unchecked ones only if OPSIN has doubts.
+- If they give different atoms or bonds, a rule decides, and the answer says so, except for names that an AI assistant decided one by one. The rule comes from 790 such names that AI judges compared without knowing the source: ChEBI's curated names win (`methyldopa`), and unchecked ones only if OPSIN has doubts.
 - Names with several meanings (`vitamin D`) list them. Short codes come with a warning.
 - The error for an unknown name now says that our list may be incomplete.
 - Playwright tests the name tab in CI, on a desktop and a phone screen.
 
-**Result:** 961 of the 1,128 ESOL names (85.2%) give the right atoms and bonds. The test fails below 84%. The PubChem result did not change.
+**Result:** 963 of the 1,128 ESOL names (85.4%) give the right atoms and bonds. The test fails below 84%. The PubChem result did not change.
 
-**Left over:** a chemist has not checked the 115 names that we decided by hand. 842 structures are missing, such as cisplatin. A typing mistake gives no result ("Did you mean...?" would help).
+**Left over:** a chemist has not checked the 624 names and 135 entries that an AI assistant decided one by one. About 850 structures are missing, such as cisplatin. A typing mistake gives no result ("Did you mean...?" would help).
 
 ### 4. Structure to name
 

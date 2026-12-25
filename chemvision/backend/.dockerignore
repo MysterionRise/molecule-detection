@@ -12,5 +12,5 @@ htmlcov
 .github
 .venv
 venv
-# Test data is 1 MB, and the tests do not run in the image
+# The tests do not run in the image
 app/tests

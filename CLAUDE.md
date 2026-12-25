@@ -78,7 +78,7 @@ pnpm test:e2e    # Browser tests; starts the backend and a production build, or 
 - **Routers**: `backend/app/routers/convert.py` - Three conversion endpoints
 - **Services**: `backend/app/services/` - Business logic (naming.py, ocsr.py). They return a response model or raise a `ConversionError` (errors.py), which carries the HTTP status, code and message
 - **Name engine**: `opsin.py` starts, times and restarts one child process, `opsin_worker.py`, which runs OPSIN (Java, through JPype) and RDKit (`structures.py`). Do not import RDKit in the web server: it can hang on large molecules. See ADR 0005
-- **Everyday names**: `synonyms.py` looks them up in `app/data/synonyms.tsv.gz`. Do not edit that file: `scripts/build_synonyms.py` builds it from ChEBI, and `scripts/preferred_names.tsv` holds corrections. `opsin_worker.py` decides between OPSIN and the table. See ADR 0006
+- **Everyday names**: `synonyms.py` looks them up in `app/data/synonyms.tsv.gz`. Do not edit that file: `scripts/build_synonyms.py` builds it from ChEBI, and `scripts/preferred_names.tsv` (names) and `scripts/corrected_structures.tsv` (entries) hold corrections. `opsin_worker.py` decides between OPSIN and the table. See ADR 0006
 - **Names**: before OPSIN, fix only the spacing. Changing the case makes OPSIN return wrong molecules
 - **Schemas**: `backend/app/models/schemas.py` - Pydantic request/response models
 - **Config**: `backend/app/core/config.py` - Environment-based settings via pydantic-settings
