@@ -163,3 +163,36 @@ class TestWhichAnswerCounts:
         assert convert(ignored, lists(Trust.UNSURE, left), "(-)-a name") == keeps_opsin
         assert convert(ignored, lists(Trust.CURATED, flat), "(-)-a name") == keeps_opsin
         assert convert(ignored, lists(Trust.CURATED, left), "(R)-(-)-a name") == keeps_opsin
+        assert convert(ignored, lists(Trust.CURATED, left, flat), "(-)-a name") == keeps_opsin
+
+    @pytest.mark.parametrize("trust", Trust)
+    def test_salt_that_opsin_leaves_unfinished(self, convert: Any, trust: Trust) -> None:
+        """OPSIN reads "phenol sodium salt" as phenol and the metal."""
+        warnings = ["LOOSE_NAME"] if trust == Trust.LOOSE else []
+        salt = "[Na+].[O-]c1ccccc1"
+        answer = ["table", salt, *warnings]
+        assert convert(reads("Oc1ccccc1.[Na]"), lists(trust, salt)) == answer
+
+
+class TestGeneralWarnings:
+    """These do not depend on who gave the answer."""
+
+    @pytest.mark.parametrize("name", ["tin chloride", "Iron oxide"])
+    def test_metal_with_several_charges(self, convert: Any, name: str) -> None:
+        assert convert(reads("Cl[Sn]Cl"), None, name)[2:] == ["UNSTATED_CHARGE"]
+        assert convert(OPSIN_FAILS, lists(Trust.CURATED, "Cl[Sn]Cl"), name)[2:] == [
+            "UNSTATED_CHARGE"
+        ]
+
+    @pytest.mark.parametrize("name", ["tin(II) chloride", "zinc chloride", "tin chloride oxide"])
+    def test_metal_with_one_charge(self, convert: Any, name: str) -> None:
+        assert convert(reads("Cl[Sn]Cl"), None, name)[2:] == []
+
+    def test_open_sugar(self, convert: Any) -> None:
+        chain = "O=CC(O)C(O)C(O)CO"
+        assert convert(reads(chain), None, "D-lyxose")[2:] == ["OPEN_CHAIN"]
+        assert convert(reads(chain), None, "aldehydo-D-lyxose")[2:] == []
+
+    def test_only_opsin_makes_radicals_by_mistake(self, convert: Any) -> None:
+        assert convert(reads("F[C]Cl"), None)[2:] == ["FREE_VALENCE"]
+        assert convert(OPSIN_FAILS, lists(Trust.CURATED, "[N]=O"))[2:] == []

@@ -24,18 +24,15 @@ sys.path.insert(0, str(Path(__file__).parents[1]))
 from rdkit import Chem
 
 from app.services.structures import MAX_ATOMS, is_same_skeleton
-from app.services.synonyms import (
-    LIST_SEPARATOR,
-    MAX_NAME_LENGTH,
-    SEPARATOR,
-    TABLE,
-    Trust,
-    normalize,
-)
+from app.services.synonyms import LIST_SEPARATOR, SEPARATOR, TABLE, Trust, normalize
 
 # What some names mean, where ChEBI is unclear, incomplete or wrong. Checked by hand
 PREFERRED = Path(__file__).with_name("preferred_names.tsv")
+# Entries of which ChEBI has a wrong drawing. Without a SMILES, the entry is left out
+CORRECTED = Path(__file__).with_name("corrected_structures.tsv")
 
+# Longer names are nearly all systematic, and OPSIN reads those
+MAX_NAME_LENGTH = 60
 MAX_CODE_LENGTH = 5  # of names in capitals, such as "DME", which often mean several molecules
 
 DELETED = "7"  # a status
@@ -43,6 +40,9 @@ CHECKED_BY_CHEBI = "3"  # stars; two stars mean checked by whoever submitted the
 DRUG_SOURCE = "ChEMBL"  # its main names are reliable, also without a check by ChEBI
 HAS_PART, IS_A = "3", "5"  # types of relation
 RACEMATE = "60911"
+
+# A name such as "Budesonide component of symbicort"
+COMPONENT = re.compile(r".+ component of (.+)", re.IGNORECASE)
 
 # In a molfile: a unit that repeats, as in a polymer. The structure shows it only once
 POLYMER = re.compile(r"^M  STY.*\b(?:SRU|MON|MER|COP|CRO|MOD|GRA|ANY)\b", re.MULTILINE)
@@ -99,6 +99,8 @@ def to_molecule(molecule: Chem.Mol, is_racemate: bool = False) -> Molecule | Non
     parsed = Chem.MolFromSmiles(Chem.MolToSmiles(molecule))
     if parsed is None or not 0 < parsed.GetNumAtoms() <= MAX_ATOMS:
         return None
+    if any(atom.GetAtomicNum() == 0 for atom in parsed.GetAtoms()):  # any atom or group
+        return None
 
     smiles = Chem.MolToSmiles(parsed)
     inchikey = Chem.MolToInchiKey(parsed)
@@ -129,8 +131,8 @@ def read_structure(row: tuple[str, str, str]) -> tuple[str, Molecule | None]:
     return entry, molecule if molecule and molecule.inchikey == inchikey else None
 
 
-def read_structures(folder: Path) -> dict[str, Molecule]:
-    """Read the structures of all entries that stand for one molecule."""
+def read_structures(folder: Path) -> dict[str, Molecule | None]:
+    """Read the structures of all entries that stand for one molecule. None if that fails."""
     drawings = (
         (row["compound_id"], row["molfile"], row["standard_inchi_key"])
         for row in read(folder, "structures")
@@ -140,10 +142,23 @@ def read_structures(folder: Path) -> dict[str, Molecule]:
         and not POLYMER.search(row["molfile"])
     )
     with Pool() as pool:
-        results = dict(pool.imap(read_structure, drawings, chunksize=500))
-    molecules = {entry: molecule for entry, molecule in results.items() if molecule}
-    print(f"{len(molecules)} structures; {len(results) - len(molecules)} not readable")
-    return molecules
+        return dict(pool.imap(read_structure, drawings, chunksize=500))
+
+
+def correct_structures(molecules: dict[str, Molecule]) -> set[str]:
+    """Replace or remove the structures that we know to be wrong, and return their entries."""
+    corrected = set()
+    with CORRECTED.open(encoding="utf-8", newline="") as file:
+        for row in csv.DictReader(file, delimiter="\t"):
+            if row["entry"] not in molecules:
+                sys.exit(f"{CORRECTED.name} has an entry without a structure: {row['entry']}")
+            del molecules[row["entry"]]
+            corrected.add(row["entry"])
+            if row["smiles"]:
+                molecule = to_molecule(Chem.MolFromSmiles(row["smiles"]))
+                assert molecule
+                molecules[row["entry"]] = molecule
+    return corrected
 
 
 def add_racemates(folder: Path, molecules: dict[str, Molecule]) -> None:
@@ -224,9 +239,73 @@ def choose(
     return main if len(main) == 1 else entries
 
 
+def add_components(
+    entries: list[str], parts: set[str], molecules: dict[str, Molecule]
+) -> list[str]:
+    """Return all active substances of a product, or nothing if we lack the structure of one.
+
+    ChEBI lists "tobradex" as a name of dexamethasone, which is only one of its two components.
+
+    Args:
+        entries: what the name of the product means, without this information.
+        parts: the entries that ChEBI calls a component of the product.
+        molecules: the structures of all entries.
+    """
+    if any(entry not in molecules for entry in parts):
+        return []
+    parents: dict[str, str] = {}
+    for entry in sorted(parts, key=int):
+        parents.setdefault(molecules[entry].parent, entry)
+    if len(parents) == 1:
+        for entry in entries:
+            parents.setdefault(molecules[entry].parent, entry)
+    return sorted(parents.values(), key=int) if len(parents) > 1 else entries
+
+
 def is_code(names: Iterable[str]) -> bool:
     """Find out if a name is only written as a letter code, such as "DME"."""
     return all(name.isupper() and len(name) <= MAX_CODE_LENGTH for name in names)
+
+
+def is_formula(name: str, molecule: Molecule) -> bool:
+    """Find out if a name is the formula of the molecule, such as "SO3"."""
+    parts = re.findall(r"([A-Z][a-z]?)(\d*)", name)
+    if "".join(symbol + number for symbol, number in parts) != name:
+        return False
+    counts: Counter[str] = Counter()
+    for symbol, number in parts:
+        counts[symbol] += int(number or 1)
+    atoms = Chem.AddHs(Chem.MolFromSmiles(molecule.smiles)).GetAtoms()
+    return molecule.charge[0] == 0 and counts == Counter(atom.GetSymbol() for atom in atoms)
+
+
+def rate(
+    key: str,
+    ranks: dict[str, Rank],
+    spellings: set[str],
+    molecules: dict[str, Molecule],
+    is_family: bool,
+) -> Trust:
+    """Say how sure it is what a name means.
+
+    Args:
+        key: the name, normalized.
+        ranks: the entries that have this name.
+        spellings: the ways in which ChEBI writes it.
+        molecules: the structures of all entries.
+        is_family: if it is also the name of an entry without a structure.
+    """
+    rank = min(ranks.values())
+    entry, *others = ranks
+    has_one_meaning = len({molecules[entry].skeleton for entry in ranks}) == 1
+    can_mean_more = (
+        (len(key) <= 2 and not has_one_meaning)
+        or (is_code(spellings) and not (rank == Rank.CHECKED_MAIN and has_one_meaning))
+        or (is_family and rank not in (Rank.CHECKED_MAIN, Rank.DRUG))
+    )
+    if can_mean_more and not is_family and not others:
+        can_mean_more = not any(is_formula(name, molecules[entry]) for name in spellings)
+    return Trust.LOOSE if can_mean_more else TRUST[rank]
 
 
 def read_preferred() -> dict[str, Preferred]:
@@ -245,7 +324,10 @@ def read_preferred() -> dict[str, Preferred]:
 def main(folder: Path) -> None:
     """Build the table."""
     compounds = {row["id"]: row for row in read(folder, "compounds") if row["status_id"] != DELETED}
-    molecules = read_structures(folder)
+    structures = read_structures(folder)
+    molecules = {entry: molecule for entry, molecule in structures.items() if molecule}
+    print(f"{len(molecules)} structures; {len(structures) - len(molecules)} not readable")
+    corrected = correct_structures(molecules)
     add_racemates(folder, molecules)
     molecules = {entry: molecules[entry] for entry in molecules.keys() & compounds.keys()}
     preferred = read_preferred()
@@ -258,6 +340,8 @@ def main(folder: Path) -> None:
     ranks: dict[str, dict[str, Rank]] = defaultdict(dict)
     spellings: dict[str, set[str]] = defaultdict(set)
     families: set[str] = set()
+    not_readable: set[str] = set()  # the main names of entries that have another structure
+    components: dict[str, set[str]] = defaultdict(set)  # of a product, by its name
 
     def add(entry: str, name: str, is_main: bool = False, is_drug: bool = False) -> None:
         name = clean(name)
@@ -266,14 +350,18 @@ def main(folder: Path) -> None:
             return
         is_checked = compounds[entry]["stars"] == CHECKED_BY_CHEBI
         if entry not in molecules:
+            if is_main and entry in structures:
+                not_readable.add(key)
             # Everybody uses the name of an amino acid also for its residue, so do not warn of that
             if is_checked and not compounds[entry]["name"].endswith((" residue", " group")):
                 families.add(key)
             return
         if is_main or is_drug:
             rank = Rank.CHECKED_MAIN if is_checked else Rank.DRUG if is_drug else Rank.MAIN
-        else:
-            rank = Rank.CHECKED_SYNONYM if is_checked else Rank.SYNONYM
+        elif is_checked and entry not in corrected:
+            rank = Rank.CHECKED_SYNONYM
+        else:  # a synonym of a corrected entry may belong to the wrong structure
+            rank = Rank.SYNONYM
         ranks[key][entry] = min(rank, ranks[key].get(entry, rank))
         spellings[key].add(name)
 
@@ -284,16 +372,8 @@ def main(folder: Path) -> None:
         if row["compound_id"] in compounds and row["status_id"] != DELETED:
             for name in (row["name"], row["ascii_name"]):
                 add(row["compound_id"], name, is_drug=row["type"] == "INN")
-
-    def trust(key: str) -> Trust:
-        rank = min(ranks[key].values())
-        has_one_meaning = len({molecules[entry].skeleton for entry in ranks[key]}) == 1
-        is_loose = (
-            (len(key) <= 2 and not has_one_meaning)
-            or (is_code(spellings[key]) and not (rank == Rank.CHECKED_MAIN and has_one_meaning))
-            or (key in families and rank not in (Rank.CHECKED_MAIN, Rank.DRUG))
-        )
-        return Trust.LOOSE if is_loose else TRUST[rank]
+            if match := COMPONENT.fullmatch(clean(row["name"])):
+                components[normalize(match[1])].add(row["compound_id"])
 
     # One line for each entry, or for each set of entries that share an unclear name
     lines: dict[tuple[str, ...], tuple[list[str], ...]] = defaultdict(
@@ -307,9 +387,22 @@ def main(folder: Path) -> None:
                 lines[entries][Trust.CHECKED].append(key)
                 if preferred[key].labels:
                     labels[entries] = preferred[key].labels
-        else:
+        elif key not in not_readable or min(ranks[key].values()) <= Rank.MAIN:
             entries = tuple(choose(key, ranks[key], compounds, molecules))
-            lines[entries][trust(key)].append(key)
+            if min(ranks[key].values()) > Rank.MAIN:
+                entries = tuple(add_components(list(entries), components[key], molecules))
+            trust = rate(key, ranks[key], spellings[key], molecules, key in families)
+            if entries:
+                lines[entries][trust].append(key)
+
+    # An unclear name gets the main names as an answer, so those have to work as well
+    known = preferred.keys() | {
+        key for columns in lines.values() for column in columns for key in column
+    }
+    for entry in {entry for entries in lines if len(entries) > 1 for entry in entries}:
+        key = normalize(clean(compounds[entry]["name"]))
+        if key not in known and SEPARATOR not in key:
+            lines[(entry,)][Trust.CURATED].append(key)
 
     def join(names: Iterable[str]) -> str:
         return SEPARATOR + "".join(name + SEPARATOR for name in sorted(names))

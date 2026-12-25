@@ -7,14 +7,21 @@ parts of a name get lost, and the result looks the same as for a name without th
 import re
 from collections.abc import Callable
 
-from app.services.structures import count_centers, is_chiral
+from app.services.structures import count_centers, has_open_center, is_chiral, net_charge
+from app.services.synonyms import plain_dashes
 
 _CIS_TRANS = re.compile(r"\b(?:cis|trans)(?:,(?:cis|trans))*-", re.IGNORECASE)
 _RACEMIC_SIGN = re.compile(r"\(\+/?-\)")
 _RACEMIC_WORD = re.compile(r"\b(?:rac|DL|dl)-")
-# How ChEBI writes it. "(R,S)" is not here: in "(R,S)-darolutamide" it means one molecule
-_RACEMIC = re.compile(r"±|\(\+/?-\)|\bdl-|\brac-|\bracemic\b|\(rs\)-|, dl$", re.IGNORECASE)
+# How ChEBI writes it. "DL-473" is a code
+_RACEMIC = re.compile(
+    r"±|\(\+/?-\)|\bdl-(?!\d\d+\b(?!-))|\brac-|\bracemic\b|\(rs\)-|, dl$", re.IGNORECASE
+)
+# In "(R,S)-darolutamide" it means one molecule, with two centers
+_RACEMIC_IF_OPEN = re.compile(r"\(R,S\)-", re.IGNORECASE)
 _SIGN = re.compile(r"\([+-]\)")
+# In "Na(+)" it is a charge
+_ROTATION = re.compile(r"(?:(?<![^\s,(\[-])|\b[DLRS])(\([+-]\))", re.IGNORECASE)
 _LETTERS = re.compile(r"\([\d,]*[RS](?:,[\d,]*[RS])*\)-|\b[DL](?:-(?!\d\d)|\()")
 
 
@@ -32,6 +39,7 @@ def find_unshown_stereo(
         ignored: OPSIN's messages about parts of the name that it left out.
         parse: converts another name to SMILES.
     """
+    name = plain_dashes(name)
     smiles, _, extension = extended_smiles.partition(" |")
     # Without the atom labels, which stand between dollar signs
     flags = re.sub(r"\$[^$]*\$", "", extension.rstrip("|")).split(",")
@@ -63,7 +71,9 @@ def find_unshown_stereo(
 
     for message in ignored:
         if message.startswith("Optical rotation"):
-            if not _RACEMIC_SIGN.search(message):
+            # In "(R)-(+)-limonene", the letter says it all
+            is_clear = _LETTERS.search(name) and not has_open_center(smiles)
+            if not (is_clear or _RACEMIC_SIGN.search(message)):
                 found.append(["OPTICAL_ROTATION", message.rpartition(": ")[2]])
         elif not message.startswith("More than one undefined"):
             found.append(["UNKNOWN", message])
@@ -72,11 +82,16 @@ def find_unshown_stereo(
 
 def find_unshown_stereo_in_synonym(name: str, smiles: str) -> list[list[str]]:
     """Do the same for a name that was looked up, so that OPSIN has not taken it apart."""
+    name = plain_dashes(name)
     if _RACEMIC.search(name):
         return [["RACEMIC", ""]]
     if count_centers(smiles) == 0:
-        if sign := _SIGN.search(name):
-            return [["OPTICAL_ROTATION", sign[0]]]
+        if _RACEMIC_IF_OPEN.match(name):
+            return [["RACEMIC", ""]]
+        sign = _ROTATION.search(name)
+        # At the end of the name of an ion, it is the charge
+        if sign and not (sign.end() == len(name) and net_charge(smiles)):
+            return [["OPTICAL_ROTATION", sign[1]]]
         if _LETTERS.match(name):
             return [["UNSHOWN", ""]]
     return []
@@ -84,7 +99,8 @@ def find_unshown_stereo_in_synonym(name: str, smiles: str) -> list[list[str]]:
 
 def depends_on_sign(name: str, ignored_signs: list[str]) -> bool:
     """Find out if only (+) or (-) says which mirror image the name means. OPSIN ignores these."""
-    return any(_SIGN.search(sign) for sign in ignored_signs) and not _LETTERS.search(name)
+    has_sign = any(_SIGN.search(plain_dashes(sign)) for sign in ignored_signs)
+    return has_sign and not _LETTERS.search(plain_dashes(name))
 
 
 def _is_only_cis_trans(name: str, smiles: str, parse: Callable[[str], str | None]) -> bool:

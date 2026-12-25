@@ -1,0 +1,136 @@
+entry	name	smiles	reason
+1790	4-Bromophenyl acetate	CC(=O)Oc1ccc(Br)cc1	the main name means an isomer
+3246	Butyro-betaine	C[N+](C)(C)CCCC(=O)[O-]	the main name means C7H15NO2, not C8H18NO+
+3926	Crotono-betaine	C[N+](C)(C)C/C=C/C(=O)[O-]	the main name means C7H13NO2, not C8H16NO+
+5121	flupenthixol	OCCN1CCN(CCC=C2c3ccccc3Sc3ccc(C(F)(F)F)cc32)CC1	a ring lacks two double bonds
+5266	Galipine	COc1ccc(CCc2cc(OC)c3ccccc3n2)cc1OC	the main name means an isomer
+6845	Methscopolamine bromide	C[N+]1(C)[C@@H]2C[C@@H](OC(=O)[C@H](CO)c3ccccc3)C[C@H]1[C@@H]1O[C@@H]12.[Br-]	the wrong arrangement
+8104	phenylpropanolamine	CC(N)C(O)c1ccccc1	the arrangement is that of cathine
+16559	luteolin 7-O-[(β-D-glucosyluronic acid)-(1→2)-(β-D-glucosiduronic acid)]	O=C(O)[C@H]1O[C@@H](O[C@H]2[C@H](Oc3cc(O)c4c(=O)cc(-c5ccc(O)c(O)c5)oc4c3)O[C@H](C(=O)O)[C@@H](O)[C@@H]2O)[C@H](O)[C@@H](O)[C@@H]1O	the main name means C27H26O18, not C27H26O17
+20305	4-acetylcytidine	CC(=O)Nc1ccn([C@@H]2O[C@H](CO)[C@@H](O)[C@H]2O)c(=O)n1	the main name means C11H15N3O6, not C11H17N3O6
+22024	S-12-hydroxyfarnesyl-L-cysteine	C/C(=C/CC/C(C)=C/CC/C(C)=C/CSC[C@H](N)C(=O)O)CO	right, but some synonyms mean another molecule
+25001	lactosamine	N[C@H]1C(O)O[C@H](CO)[C@@H](O[C@@H]2O[C@H](CO)[C@H](O)[C@H](O)[C@H]2O)[C@@H]1O	the main name means an isomer
+27890	L-iduronic acid 2-sulfate	O=C[C@H](OS(=O)(=O)O)[C@@H](O)[C@H](O)[C@@H](O)C(=O)O	the main name means an isomer
+28582	cupreine	C=C[C@H]1C[N@]2CC[C@H]1C[C@H]2[C@H](O)c1ccnc2ccc(O)cc12	one center is reversed
+28662	D-ribose 5-diphosphate	O=C[C@H](O)[C@H](O)[C@H](O)COP(=O)(O)OP(=O)(O)O	the main name means C5H12O11P2, not C5H14O11P2
+31376	Cefpimizole sodium	O=C([O-])C1=C(C[n+]2ccc(CCS(=O)(=O)[O-])cc2)CS[C@@H]2[C@H](NC(=O)[C@H](NC(=O)c3nc[nH]c3C(=O)O)c3ccccc3)C(=O)N12.[Na+]	a carboxyl group in the wrong place
+31496	dimemorfan phosphate	Cc1ccc2c(c1)[C@]13CCCC[C@@H]1[C@H](C2)N(C)CC3.O=P(O)(O)O	the wrong arrangement
+31613	Flomoxef sodium	CO[C@@]1(NC(=O)CSC(F)F)C(=O)N2C(C(=O)[O-])=C(CSc3nnnn3CCO)CO[C@@H]21.[Na+]	carbon instead of nitrogen
+35096	p-tert-Amylphenol	CCC(C)(C)c1ccc(O)cc1	right, but some synonyms mean another molecule
+38548	thiodicarb	CSC(C)=NOC(=O)N(C)SN(C)C(=O)ON=C(C)SC	the main name means C10H18N4O4S3, not C8H14N4O4S3
+41077	BENZO[G]CHRYSENE	c1ccc2c(c1)ccc1c3ccccc3c3ccccc3c21	the main name means C22H14, not C22H18O3
+48601	carnitinamide chloride	C[N+](C)(C)CC(O)CC(N)=O.[Cl-]	right, but some synonyms mean another molecule
+51939	coumarin 30	CCN(CC)c1ccc2cc(-c3nc4ccccc4n3C)c(=O)oc2c1	the main name means an isomer
+55390	dicarbide(1−)	[C]#[C-]	the main name means C2-, not C2H-
+59117	pacatal	CN1CCCC(CN2c3ccccc3Sc3ccccc32)C1	the main name means an isomer
+59455	chlormerodrin (197Hg)	COC(CNC(N)=O)[CH2][197Hg][Cl]	the main name means C5H11ClHgN2O2, not C4H9ClHgO
+59833	agrocybin	NC(=O)C#CC#CC#CCO	the main name means C8H5NO2, not C9H7NO
+59865	emedastine difumarate	CCOCCn1c(N2CCCN(C)CC2)nc2ccccc21.O=C(O)/C=C/C(=O)O.O=C(O)/C=C/C(=O)O	drawn with maleic acid
+60633	tetraethyl [(3-hydroxy-2-pyridyl)amino]methanediphosphonate	CCOP(=O)(OCC)C(Nc1ncccc1O)P(=O)(OCC)OCC	the main name means C14H26N2O7P2, not C15H27NO7P2
+61791	N-acetyl-6-O-sulfo-D-glucosamine	CC(=O)N[C@H]1C(O)O[C@H](COS(=O)(=O)O)[C@@H](O)[C@@H]1O	the main name means C8H15NO9S, not C7H13NO9S
+63772	1-oleoyl-3-α-D-galactosyl-sn-glycerol	CCCCCCCC/C=C\CCCCCCCC(=O)OC[C@@H](O)CO[C@H]1O[C@H](CO)[C@H](O)[C@H](O)[C@H]1O	the main name means C27H50O9, not C27H52O9
+64070	2-(3-methoxybenzyl)-5-[5-(2-thienyl)-2-thienyl]-1,3,4-oxadiazole	COc1cccc(Cc2nnc(-c3ccc(-c4cccs4)s3)o2)c1	the main name means an isomer
+65072	carboxyspermidine(2+)	[NH3+]CCCC[NH2+]CC[C@H]([NH3+])C(=O)[O-]	right, but some synonyms mean another molecule
+66065	IC202A	CCC/C=[N+](\[O-])CCCCCNC(=O)CCC(=O)N(O)CCCCCNC(=O)CCC(=O)N(O)CCCCCN	the main name means an isomer
+66759	Plastoquinone 1	CC(C)=CCC1=CC(=O)C(C)=C(C)C1=O	the main name means C13H16O2, not C27H42O4
+68742	flavipin	Cc1c(O)c(O)c(O)c(C=O)c1C=O	the main name means C9H8O5, not C9H14O5
+68811	O-methyl-sterigmatocystin	COc1cccc2oc3c4c(cc(OC)c3c(=O)c12)O[C@H]1OC=C[C@@H]41	the main name means C19H14O6, not C19H26O6
+73051	3-hydroxydecanoylcarnitine		the name means another molecule, and we are not sure which
+73466	1-α-D-glucuronosyl-N-[(2R)-2-hydroxytridecanoyl]sphinganine	CCCCCCCCCCCCCCC[C@@H](O)[C@H](CO[C@H]1O[C@H](C(=O)O)[C@@H](O)[C@H](O)[C@H]1O)NC(=O)[C@H](O)CCCCCCCCCCC	the main name means C37H71NO10, not C37H73NO9
+74517	propionyl adenylate	CCC(=O)OP(=O)(O)OC[C@H]1O[C@@H](n2cnc3c(N)ncnc32)[C@H](O)[C@@H]1O	the main name means C13H18N5O8P, not C13H17N5O5
+77116	β-D-Tyvp2Me-(1→3)-β-D-GalpN6,OMe2	COC[C@H]1O[C@@H](OC)[C@H](N)[C@@H](O[C@@H]2O[C@H](C)[C@@H](O)C[C@@H]2OC)[C@H]1O	the main name means C15H29NO8, not C17H31NO9
+80670	Anhalonine	COc1cc2c(c3c1OCO3)C(C)NCC2	the main name means C12H15NO3, not C13H19NO3
+81291	Sulfamethoxazole sodium	Cc1cc([N-]S(=O)(=O)c2ccc(N)cc2)no1.[Na+]	the main name means an isomer
+82169	Flubenzimine	FC(F)(F)N=C1SC(=Nc2ccccc2)N(c2ccccc2)C1=NC(F)(F)F	the main name means an isomer
+82193	Medinoterb acetate	CC(=O)Oc1c(C(C)(C)C)cc([N+](=O)[O-])c(C)c1[N+](=O)[O-]	the main name means an isomer
+82293	Benzyl violet 4B	CCN(Cc1cccc(S(=O)(=O)[O-])c1)c1ccc(C(=C2C=CC(=[N+](C)C)C=C2)c2ccc(N(CC)Cc3cccc(S(=O)(=O)[O-])c3)cc2)cc1.[Na+]	the main name means C39H40N3NaO6S2, not C39H41N3NaO6S2+
+82432	Cyclochlorotine	CCC1NC(=O)C2C(Cl)C(Cl)CN2C(=O)C(CO)NC(=O)CC(c2ccccc2)NC(=O)C(CO)NC1=O	the main name means an isomer
+82522	Ponceau SX	Cc1cc(C)c(S(=O)(=O)[O-])cc1NN=C1C=C(S(=O)(=O)[O-])c2ccccc2C1=O.[Na+].[Na+]	the main name means an isomer
+83066	dihomolinoleate	CCCCC/C=C\C/C=C\CCCCCCCCCC(=O)[O-]	the main name means C20H35O2-, not C18H31O2-
+88419	Tiglic aldehyde	C/C=C(\C)C=O	drawn as angelic aldehyde
+88954	6-Methylnicotinamide	Cc1ccc(C(N)=O)cn1	the main name means C7H8N2O, not C8H10N2O
+89191	2-Methyl-2-phenyl-undecane	CCCCCCCCCC(C)(C)c1ccccc1	the main name means C18H30, not C14H22
+89195	2-Methyl-4-heptanone	CCCC(=O)CC(C)C	the main name means C8H16O, not C9H18O
+89760	Solerol	CC(O)C1CCC(=O)O1	the main name means C6H10O3, not C6H10O4
+125696	lithium hydrochloride	[Cl-].[Li+]	the main name means ClLi, not H2ClLi
+134227	1-icosanoyl-2-hexadecanoyl-sn-glycero-3-phosphocholine	CCCCCCCCCCCCCCCCCCCC(=O)OC[C@H](COP(=O)([O-])OCC[N+](C)(C)C)OC(=O)CCCCCCCCCCCCCCC	drawn with ethanolamine instead of choline
+135234	sodium myristyl sulfate	CCCCCCCCCCCCCCOS(=O)(=O)[O-].[Na+]	the main name means C14H29NaO4S, not C14H30O4S
+135523	cetalkonium chloride	CCCCCCCCCCCCCCCC[N+](C)(C)Cc1ccccc1.[Cl-]	the main name means C25H46ClN, not C25H46N+
+135587	famprofazone	CC(C)c1c(CN(C)C(C)Cc2ccccc2)n(C)n(-c2ccccc2)c1=O	the main name means C24H31N3O, not C25H33N3O
+137193	(5Z,11Z,14Z,17Z)-8,9-epoxyicosatetraenoic acid	CC/C=C\C/C=C\C/C=C\CC1OC1C/C=C\CCCC(=O)O	right, but some synonyms mean another molecule
+138813	5-Oxoavermectin "2a" aglycone	CCC(C)[C@H]1O[C@@]2(C[C@@H]3C[C@@H](C/C=C(\C)[C@@H](O)[C@@H](C)/C=C/C=C4\CO[C@@H]5C(=O)C(C)=C[C@@H](C(=O)O3)[C@]45O)O2)C[C@H](O)[C@@H]1C	the main name means C34H48O9, not C33H46O9
+138949	β-L-Rhap-(1→3)-β-D-GlcpO[CH2]5NH2	C[C@@H]1O[C@H](O[C@@H]2[C@@H](O)[C@H](OCCCCCN)O[C@H](CO)[C@H]2O)[C@H](O)[C@H](O)[C@H]1O	the main name means C17H33NO10, not C17H33NO9
+139123	pyrrolidonecarboxylic acid	O=C1CC[C@@H](C(=O)O)N1	the main name means an isomer
+142822	andrastin B(1−)	COC(=O)[C@@]12C([O-])=C(C)C(=O)[C@]1(C)C(C)=C[C@H]1[C@]3(CO)CC[C@H](OC(C)=O)C(C)(C)[C@H]3CC[C@@]12C	right, but some synonyms mean another molecule
+145461	1-O-[4-O-(cyclopropylmethyl)-α-D-galactosyl]-N-hexacosanoylphytosphingosine	CCCCCCCCCCCCCCCCCCCCCCCCCC(=O)N[C@@H](CO[C@H]1O[C@H](CO)[C@H](OCC2CC2)[C@H](O)[C@H]1O)[C@H](O)[C@H](O)CCCCCCCCCCCCCC	the main name means C54H105NO9, not C60H109NO9
+145759	3a,7b,21-trihydroxy-5b-cholanoic acid	C[C@]12CC[C@@H](O)C[C@H]1C[C@H](O)[C@@H]1[C@@H]2CC[C@]2(C)[C@@H]([C@H](CO)CCC(=O)O)CC[C@@H]12	the main name means C24H40O5, not C24H40O6
+149745	8-(1,4-dideoxy-1-D-ribityl)-6-methyllumazine	Cc1cn(C[C@H](O)[C@H](O)CCO)c2nc(=O)[nH]c(=O)c-2n1	right, but some synonyms mean another molecule
+156197	3,4-Dihydroxyphenyl ethanol	OCCc1ccc(O)c(O)c1	the main name means an isomer
+156543	ammonium persulfate	O=S(=O)([O-])OOS(=O)(=O)[O-].[NH4+].[NH4+]	the main name means H8N2O8S2, not H8N2O6S2
+165213	Methyl-4-hydroxybenzoate	COC(=O)c1ccc(O)cc1	the main name means C8H8O3, not C8H7O3-
+165232	2,4-Dichlorophenoxyaceticacid	O=C(O)COc1ccc(Cl)cc1Cl	the main name means an isomer
+165790	2R-HpOTrE	CC/C=C\C/C=C\C/C=C\CCCCCC[C@@H](OO)C(=O)O	the main name means C18H30O4, not C18H30O5
+165850	3-Phenylpropionylglycine	O=C(O)CNC(=O)CCc1ccccc1	the main name means an isomer
+166458	Monoglyceride citrate		a mixture
+166464	Diethyldithiophosphate	CCOP(=S)(S)OCC	the main name means C4H11O2PS2, not C4H10O2PS2-
+166880	(5R,6S,7S)-5,6-dihydroxy-8-(α-D-galactosyloxy)-7-octanamido-N-(4-phenylbutyl)octanamide	CCCCCCCC(=O)N[C@@H](CO[C@H]1O[C@H](CO)[C@H](O)[C@H](O)[C@H]1O)[C@H](O)[C@H](O)CCCC(=O)NCCCCc1ccccc1	the main name means C32H54N2O10, not C32H56N2O10
+167876	Hydroxyphenylpyruvic acid	O=C(O)C(=O)Cc1ccc(O)cc1	the main name means an isomer
+169727	Iophendylate	CCOC(=O)CCCCCCCCC(C)c1ccc(I)cc1	the main name means an isomer
+170064	1-Stearoylglycerol	CCCCCCCCCCCCCCCCCC(=O)OCC(O)CO	the main name means an isomer
+173210	(+/-)16-HDoHE	CC/C=C\C=C\C(O)C/C=C\C/C=C\C/C=C\C/C=C\CCC(=O)O	the main name means an isomer
+176123	Silica aerogel	O=[Si]=O	the main name means O2Si, not C23H22N2O3S2
+176776	cis-3-hexenylacetate	CC/C=C\CCOC(C)=O	the main name means C8H14O2, not C8H13O2-
+177003	methylheptenone	CC(=O)CCC=C(C)C	the main name means an isomer
+177035	D-(+)-Galactosamine	N[C@H]1C(O)O[C@H](CO)[C@H](O)[C@@H]1O	the main name means C6H13NO5, not C6H14ClNO5
+180043	3-hydroxy-isoheptanoic acid	CC(C)CC(O)CC(=O)O	the main name means C7H14O3, not C8H16O3
+180840	15d PGD2	CCCCC/C=C/C=C1/C(=O)C[C@H](O)[C@@H]1C/C=C\CCCC(=O)O	the wrong arrangement
+182465	Lincomycin hydrochloride	CCC[C@@H]1C[C@@H](C(=O)N[C@@H]([C@H]2O[C@H](SC)[C@H](O)[C@@H](O)[C@H]2O)[C@@H](C)O)N(C)C1.Cl	two centers are reversed
+183966	1,1-dimethyl-4-phenylpiperazinium	C[N+]1(C)CCN(c2ccccc2)CC1	the main name means C12H19N2+, not C12H18N2
+184009	4-nitrobenzylamine	NCc1ccc([N+](=O)[O-])cc1	the main name means C7H8N2O2, not C27H44O
+184045	Docosahexaenoylglycine	CC/C=C\C/C=C\C/C=C\C/C=C\C/C=C\C/C=C\CCC(=O)NCC(=O)O	the main name means an isomer
+184102	S-(2-aminoethyl)isothiourea	N=C(N)SCCN	the main name means C3H9N3S, not C32H44N2O9
+185646	1,4-Methylimidazoleacetic acid	Cn1cnc(CC(=O)O)c1	the main name means an isomer
+186574	archaetidyl-serine	CC(C)CCC[C@@H](C)CCC[C@@H](C)CCC[C@@H](C)CCOC[C@@H](COP(=O)(O)OC[C@H](N)C(=O)O)OCC[C@H](C)CCC[C@H](C)CCC[C@H](C)CCCC(C)C	the wrong arrangement
+189428	3, 4 Dihydroxy phenyl alanine	NC(Cc1ccc(O)c(O)c1)C(=O)O	the main name means an isomer
+189748	dimethyl dithiophosphate	COP(=S)(S)OC	the main name means an isomer
+192732	ribosylimidazoleacetic acid	O=C(O)Cc1cn([C@@H]2O[C@H](CO)[C@@H](O)[C@H]2O)cn1	the main name means an isomer
+192765	4'-hydroxy-8-methoxyflavone-7-olate	COc1c([O-])ccc2c(=O)cc(-c3ccc(O)cc3)oc12	a hydroxy group in the wrong place
+193586	Acetyl-methylcholine	CC(=O)OC(C)C[N+](C)(C)C	the main name means an isomer
+194077	β-D-GalpNAc-(1→4)-β-D-GalpNAc-(1→4)-β-D-GalpNAc	CC(=O)N[C@@H]1[C@@H](O)[C@@H](O[C@@H]2O[C@H](CO)[C@H](O[C@@H]3O[C@H](CO)[C@H](O)[C@H](O)[C@H]3NC(C)=O)[C@H](O)[C@H]2NC(C)=O)[C@@H](CO)O[C@H]1O	the main name means an isomer
+197422	EPZ015666	O=C(NC[C@H](O)CN1CCc2ccccc2C1)c1cc(NC2COC2)ncn1	the main name means an isomer
+197638	Carzinophilin	COc1cc(C(=O)O[C@H](C(=O)N/C(C(=O)N/C(=C/O)C(C)=O)=C2\[C@@H](OC(C)=O)[C@H](O)[C@@H]3CN23)[C@]2(C)CO2)c2cccc(C)c2c1	the main name means C31H33N3O11, not C31H33N3O12
+198064	Dihydropyrenophorin		the name means another molecule, and we are not sure which
+201446	Sch-37137		the name means another molecule, and we are not sure which
+201623	Cyclo-[isoleucyl-prolyl-leucyl-alanyl]	CC[C@H](C)[C@@H]1NC(=O)[C@H](C)NC(=O)[C@H](CC(C)C)NC(=O)[C@@H]2CCCN2C1=O	the main name means an isomer
+207579	(-)-Dihydropyrenophorin		the name means another molecule, and we are not sure which
+209149	3-chloro-4-(2-nitro3-chlorophenyl)-pyrrole	O=[N+]([O-])c1c(Cl)cccc1-c1c[nH]cc1Cl	the main name means C10H6Cl2N2O2, not C10H6Cl2N2O3
+211835	B-Pinene	C=C1CCC2CC1C2(C)C	the double bond in the wrong place
+212868	Mer-A 2026B		the name means another molecule, and we are not sure which
+213670	WF-14865A		the name means another molecule, and we are not sure which
+213751	3,8-dihydroxy-1-methyl-anthraquinone-2-carboxylic acid	Cc1c(C(=O)O)c(O)cc2c1C(=O)c1c(O)cccc1C2=O	the main name means C16H10O6, not C18H14O6
+215438	15alpha-Acetyl-dehydrosulphurenic acid		the name means another molecule, and we are not sure which
+218615	Chroman-4-one	O=C1CCOc2ccccc21	the main name means C9H8O2, not C12H12O2
+218758	2-methyl-fervenulone	Cn1nc2c(nc1=O)c(=O)n(C)c(=O)n2C	the main name means C8H9N5O3, not C7H9N5O2
+219130	(-)-6-epi-stephacidin A		the name means another molecule, and we are not sure which
+219866	WF-14865B		the name means another molecule, and we are not sure which
+220035	Quinomycin C	CSC1SCC2C(=O)N(C)C(C(C)C(C)C)C(=O)OCC(NC(=O)c3cnc4ccccc4n3)C(=O)NC(C)C(=O)N(C)C1C(=O)N(C)C(C(C)C(C)C)C(=O)OCC(NC(=O)c1cnc3ccccc3n1)C(=O)NC(C)C(=O)N2C	the main name means C55H72N12O12S2, not C51H64N12O12S2
+223737	Geodin hydrate	COC(=O)c1cc(O)cc(OC)c1Oc1c(Cl)c(C)c(Cl)c(O)c1C(=O)O	the main name means C17H14Cl2O8, not C17H14Cl2O7
+230448	4',6'-Diamidino-2-phenylindole	N=C(N)c1ccc(-c2cc3ccc(C(=N)N)cc3[nH]2)cc1	the main name means an isomer
+231095	12-Hydroperoxy-icosatetraenoic acid	CCCCC/C=C\C[C@@H](/C=C/C=C\C/C=C\CCCC(=O)O)OO	the main name means an isomer
+232156	4-hydroxyantipyrine	Cc1c(O)c(=O)n(-c2ccccc2)n1C	the main name means an isomer
+232589	copper(II) hydroxide	[OH][Cu][OH]	the main name means H2CuO2, not H4CuO2
+232831	p-Hydroxy-phenyllactic-acid	O=C(O)C(O)Cc1ccc(O)cc1	the main name means C9H10O4, not C10H12O4
+233428	5-(N-ethyl-N-isopropyl) amiloride	CCN(c1nc(N)c(C(=O)NC(=N)N)nc1Cl)C(C)C	the main name means C11H18ClN7O, not C12H24O12
+234560	thenoyltrifluoroacetone	O=C(CC(=O)C(F)(F)F)c1cccs1	the main name means C8H5F3O2S, not C25H33N3O3S2
+244418	dehydrocostus lactone	C=C1CC[C@H]2C(=C)CC[C@H]3C(=C)C(=O)O[C@@H]3[C@@H]12	right, but some synonyms mean another molecule
+747276	allyl lactate	C=CCOC(=O)C(C)O	the main name means C6H10O3, not C5H8O3
+749223	sodium succinate	O=C([O-])CCC(=O)[O-].[Na+].[Na+]	the main name means C4H4Na2O4, not C4H5NaO4
+751959	dimethylaminoethyl reserpilinate	COc1cc2[nH]c3c(c2cc1OC)CCN1C[C@H]2[C@H](C)OC=C(C(=O)OCCN(C)C)[C@H]2C[C@H]31	a methoxy group in the wrong place
+752436	quadazocine mesylate		its mirror image may be meant
+754438	cefovecin	CO/N=C(\C(=O)N[C@@H]1C(=O)N2C(C(=O)O)=C([C@@H]3CCCO3)CS[C@H]12)c1csc(N)n1	the oxime is reversed
+755910	dextromoramide tartrate	C[C@H](CN1CCOCC1)C(C(=O)N1CCCC1)(c1ccccc1)c1ccccc1.O=C(O)C(O)C(O)C(=O)O	a wrong chain
+755912	aluminum chloride	[Cl][Al]([Cl])[Cl]	the main name means AlCl3, not H12AlCl3O6
+756048	euprocin hydrochloride	CC[C@H]1CN2CC[C@H]1C[C@H]2[C@H](O)c1ccnc2ccc(OCCC(C)C)cc12.Cl.Cl	the main name means C24H36Cl2N2O2, not C25H37Cl2NO2
+756310	lorajmine hydrochloride	CC[C@H]1[C@@H]2C[C@H]3[C@@H]4N(C)c5ccccc5[C@]45C[C@@H]([C@H]2[C@H]5OC(=O)CCl)N3[C@@H]1O.Cl	the wrong arrangement
+756687	ceftobiprole medocaril sodium	Cc1oc(=O)oc1COC(=O)N1CC[C@@H](N2CC/C(=C\C3=C(C(=O)[O-])N4C(=O)[C@@H](NC(=O)/C(=N\O)c5nsc(N)n5)[C@H]4SC3)C2=O)C1.[Na+]	the oxime is reversed
+759090	monensin sodium	CC[C@@]1([C@@H]2O[C@@H]([C@H]3O[C@@](O)(CO)[C@H](C)C[C@@H]3C)C[C@@H]2C)CC[C@H]([C@]2(C)CC[C@]3(C[C@H](O)[C@@H](C)[C@@H]([C@@H](C)[C@@H](OC)[C@H](C)C(=O)[O-])O3)O2)O1.[Na+]	seven centers are reversed

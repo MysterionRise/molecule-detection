@@ -52,6 +52,7 @@ def test_molecule_that_is_its_own_mirror_image(flag: str) -> None:
         ("DL-lactic acid", [], ["RACEMIC"]),
         ("(+)-camphor", [IGNORED + "(+)-"], ["OPTICAL_ROTATION"]),
         ("rac-a; (+)-b", [IGNORED + "(+)-"], ["RACEMIC", "OPTICAL_ROTATION"]),
+        ("DL\N{HYPHEN}lactic acid", [], ["RACEMIC"]),
         ("a name", ["Something new"], ["UNKNOWN"]),
     ],
 )
@@ -59,6 +60,16 @@ def test_parts_of_the_name_that_opsin_ignores(
     name: str, ignored: list[str], expected: list[str]
 ) -> None:
     assert kinds(name, "CC(CC)O", *ignored) == expected
+
+
+def test_sign_next_to_a_letter() -> None:
+    """The sign adds nothing if the letters describe every center."""
+    clear, half_open = "CC(=C)[C@H]1CC=C(C)CC1", "CC(C)C1CC[C@@H](C)CC1O"
+    sign = IGNORED + "(+)-"
+    assert kinds("(R)-(+)-limonene", clear, sign) == []
+    assert kinds("(R)\N{NON-BREAKING HYPHEN}(+)-limonene", clear, sign) == []
+    assert kinds("(+)-limonene", clear, sign) == ["OPTICAL_ROTATION"]
+    assert kinds("(1R)-(+)-menthol", half_open, sign) == ["OPTICAL_ROTATION"]
 
 
 def test_cis_and_trans() -> None:
@@ -84,6 +95,15 @@ def test_cis_and_trans() -> None:
         ("L-something", "NC(C)O", [["UNSHOWN", ""]]),
         ("(2R,3S)-something", "N[C@H](C)O", []),
         ("L-778123", "NC(C)O", []),  # a code
+        ("DL-473", "NC(C)O", []),  # another code
+        ("DL-10-something", "NC(C)O", [["RACEMIC", ""]]),
+        ("(R,S)-something", "NC(C)O", [["RACEMIC", ""]]),
+        ("(R,S)-something", "N[C@H](C)O", []),
+        ("(\N{MINUS SIGN})-something", "NC(C)O", [["OPTICAL_ROTATION", "(-)"]]),
+        ("L(-)-something", "NC(C)O", [["OPTICAL_ROTATION", "(-)"]]),
+        ("Na(+)", "[Na+]", []),  # a charge
+        ("something (+)", "CC[NH3+]", []),  # a charge
+        ("something (+)", "NC(C)O", [["OPTICAL_ROTATION", "(+)"]]),
         ("aspirin", "NC(C)O", []),
     ],
 )
@@ -97,6 +117,7 @@ def test_names_from_the_table(name: str, smiles: str, expected: list[list[str]])
         ("(-)-menthol", ["(-)"], True),
         ("menthol", [], False),
         ("(+-)-menthol", ["(+-)"], False),
+        ("(\N{MINUS SIGN})-menthol", ["(\N{MINUS SIGN})"], True),
         ("(R)-(+)-limonene oxide", ["(+)"], False),
         ("D-(+)-glucose", ["(+)"], False),
     ],

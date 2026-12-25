@@ -10,6 +10,7 @@ import faulthandler
 import importlib.util
 import json
 import os
+import re
 import sys
 from collections.abc import Callable, Iterable
 from dataclasses import asdict
@@ -27,8 +28,11 @@ from app.services.stereo import (
 from app.services.structures import (
     InvalidMoleculeError,
     TooManyAtomsError,
+    completes_salt,
     count_centers,
     describe,
+    has_free_valence,
+    is_open_sugar,
     is_same_substance,
 )
 from app.services.synonyms import Synonym, SynonymTable, Trust, normalize
@@ -47,6 +51,14 @@ JVM_OPTIONS = [
     "-XX:+ErrorFileToStderr",
     "--enable-native-access=ALL-UNNAMED",
 ]
+
+_NAMES_OPEN_CHAIN = re.compile(r"aldehydo|keto-", re.IGNORECASE)
+# These metals form several oxides, chlorides and so on. OPSIN and the table just pick one
+_METAL_WITHOUT_CHARGE = re.compile(
+    r"(?:chromium|cobalt|copper|gold|iron|lead|manganese|mercury|platinum|thallium|tin|titanium"
+    r"|vanadium) (?:oxide|sulfide|fluoride|chloride|bromide|iodide)",
+    re.IGNORECASE,
+)
 
 
 def _opsin_jar() -> Path:
@@ -67,7 +79,24 @@ def _start_opsin() -> Any:
 
 
 def convert(opsin: Any, table: SynonymTable, name: str) -> dict[str, Any]:
-    """Convert one name. The "status" of the reply says how it went.
+    """Convert one name. The "status" of the reply says how it went."""
+    reply = choose_answer(opsin, table, name)
+    if reply["status"] != "ok":
+        return reply
+
+    warnings = []
+    if _METAL_WITHOUT_CHARGE.fullmatch(name):
+        warnings.append(["UNSTATED_CHARGE", ""])
+    if is_open_sugar(reply["smiles"]) and not _NAMES_OPEN_CHAIN.search(name):
+        warnings.append(["OPEN_CHAIN", ""])
+    # The table has radicals on purpose, but OPSIN returns them for names that it misreads
+    if "synonym" not in reply and has_free_valence(reply["smiles"]):
+        warnings.append(["FREE_VALENCE", ""])
+    return {**reply, "warnings": reply["warnings"] + warnings}
+
+
+def choose_answer(opsin: Any, table: SynonymTable, name: str) -> dict[str, Any]:
+    """Ask OPSIN and the table, and decide between their answers.
 
     OPSIN reads a name piece by piece, and can take a drug name apart. The table knows whole names,
     but has mistakes. If they differ, it depends on how far each can be trusted. See ADR 0006.
@@ -83,6 +112,8 @@ def convert(opsin: Any, table: SynonymTable, name: str) -> dict[str, Any]:
     for kind, detail in reply["warnings"]:
         details.setdefault(kind, []).append(detail)
     first, *others = entry.meanings
+    if not others and completes_salt(first.smiles, reply["smiles"]):
+        return use_table(name, entry)
     different = [m for m in entry.meanings if not is_same_substance(m.smiles, reply["smiles"])]
     if not different:
         knows_more = (

@@ -220,12 +220,12 @@ class TestEverydayNames:
         assert "Read as a systematic name" in result.warnings[0]
 
     def test_unchecked_name_does_not_win_but_is_mentioned(self) -> None:
-        """ChEBI has an entry of this name with a steroid in it, which nobody checked."""
-        result = naming.name_to_structure("4-nitrobenzylamine")
+        """ChEBI lists it for dimethyl trisulfide, which its curators have not checked."""
+        result = naming.name_to_structure("methyldisulfide")
 
-        assert canonical(result.smiles) == canonical("NCc1ccc([N+](=O)[O-])cc1")
+        assert canonical(result.smiles) == canonical("CSSC")
         assert result.source == "tool"
-        assert "uses this name for another molecule: CHEBI:184009." in result.warnings[0]
+        assert 'another molecule: "Dimethyl trisulfide" (CHEBI:4614).' in result.warnings[0]
 
     @pytest.mark.parametrize(
         ("name", "smiles"),
@@ -240,6 +240,43 @@ class TestEverydayNames:
         assert canonical(result.smiles) == canonical(smiles)
         assert result.source == "tool"
         assert result.warnings == []
+
+    @pytest.mark.parametrize(
+        ("name", "smiles"),
+        [
+            ("saccharin sodium", "O=C1[N-]S(=O)(=O)c2ccccc21.[Na+]"),
+            (
+                "L-thyroxine sodium",
+                "N[C@@H](Cc1cc(I)c(Oc2cc(I)c(O)c(I)c2)c(I)c1)C(=O)[O-].[Na+]",
+            ),
+        ],
+    )
+    def test_salt_that_opsin_leaves_unfinished(self, name: str, smiles: str) -> None:
+        """OPSIN returns the free acid next to a bare sodium atom."""
+        result = naming.name_to_structure(name)
+        assert canonical(result.smiles) == canonical(smiles)
+        assert result.warnings == []
+
+    @pytest.mark.parametrize(
+        ("name", "warnings"),
+        [
+            ("diiron trisulfate", ["Read as a systematic name, it would be a different one"]),
+            ("tin chloride", ["This metal forms several such compounds"]),
+            ("sulfur monochloride", ["room for one more bond"]),
+            ("D-ribulose", ["the open chain of a sugar"]),
+            ("L-Lysopine", ["how the atoms are arranged in space"]),
+            ("DL\N{NON-BREAKING HYPHEN}bufuralol", ["means a mix of molecules"]),
+            ("(\N{MINUS SIGN})-dioxibrassinin", ['The "(-)" in this name was ignored']),
+            ("glucose", []),
+            ("Na(+)", []),
+            ("SO3", []),
+            ("(R)-(+)-limonene", []),
+        ],
+    )
+    def test_warnings(self, name: str, warnings: list[str]) -> None:
+        found = naming.name_to_structure(name).warnings
+        assert len(found) == len(warnings)
+        assert all(part in text for part, text in zip(warnings, found, strict=True))
 
     def test_sign_that_only_the_table_knows(self) -> None:
         """OPSIN ignores (+) and (-)."""
@@ -349,7 +386,7 @@ class TestAccuracy:
 
         right = self.count_right(rows, is_same_skeleton)
 
-        # 961 when this was written, with ChEBI 258. Without the table: 624
+        # 963 when this was written, with ChEBI 258. Without the table: 624
         assert right >= 0.84 * len(rows), f"Only {right} of {len(rows)} names were right"
 
 

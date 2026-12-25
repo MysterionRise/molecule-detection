@@ -14,23 +14,25 @@ TABLE = Path(__file__).parents[1] / "data" / "synonyms.tsv.gz"
 SEPARATOR = "|"
 LIST_SEPARATOR = "; "
 
-# Longer names are nearly all systematic, and OPSIN reads those
-MAX_NAME_LENGTH = 60
-
 # In the order of their Unicode numbers. Sigma has two small letters
 _GREEK = (
     "alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron pi rho sigma "
     "sigma tau upsilon phi chi psi omega"
 ).split()
 
-_REPLACEMENTS = str.maketrans(
+_DASHES = dict.fromkeys(map(ord, "\u2010\u2011\u2012\u2013\u2014\u2015\u2212"), "-")  # and minus
+_REPLACEMENTS = _DASHES | str.maketrans(
     {
-        **dict.fromkeys("\u2010\u2011\u2012\u2013\u2014\u2015\u2212", "-"),  # dashes, minus
         **dict.fromkeys("\u2018\u2019\u02b9\u2032`", "'"),  # quotes, primes
         **dict.fromkeys("\u00ae\u2122\u200b\ufeff"),  # trade marks and invisible characters
         **{chr(0x3B1 + position): letter for position, letter in enumerate(_GREEK)},
     }
 )
+
+
+def plain_dashes(name: str) -> str:
+    """Replace the dashes and minus signs that texts are printed with by the one on the keyboard."""
+    return name.translate(_DASHES)
 
 
 def normalize(name: str) -> str:
@@ -76,7 +78,7 @@ class SynonymTable:
     def find(self, name: str) -> Synonym | None:
         """Look up a name. Takes up to 20 ms."""
         key = normalize(name)
-        if not 0 < len(key) <= MAX_NAME_LENGTH or SEPARATOR in key:
+        if not key or SEPARATOR in key:
             return None
         quoted = f"{SEPARATOR}{key}{SEPARATOR}"
         position = self._text.find(quoted.encode())

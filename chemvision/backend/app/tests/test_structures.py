@@ -11,9 +11,13 @@ from app.services.structures import (
     MAX_ATOMS,
     InvalidMoleculeError,
     TooManyAtomsError,
+    completes_salt,
     count_centers,
     describe,
+    has_free_valence,
+    has_open_center,
     is_chiral,
+    is_open_sugar,
     is_same_skeleton,
     is_same_substance,
 )
@@ -119,6 +123,7 @@ def test_size_limit() -> None:
         ("CCO", "COC", False),
         ("C[C@H](N)C(=O)O", "CC([NH3+])C(=O)[O-]", True),  # charges and stereochemistry
         ("Oc1ccccn1", "O=c1cccc[nH]1", True),  # a hydrogen that moves around
+        ("CCO", "[13CH3]CO", True),
         ("CC(=O)O", "CC(=O)[O-].[Na+]", False),
         ("not smiles", "CCO", False),
         ("[*]CC[*]", "[*]CCC[*]", False),  # InChI cannot describe either of them
@@ -144,10 +149,35 @@ def test_is_same_skeleton(first: str, second: str, expected: bool) -> None:
         ("CCO", "COC", False),
         ("[Na+].[Cl-]", "CCO", False),
         ("not smiles", "[Na+].[Cl-]", False),
+        ("CC(=O)C(=O)[O-].[Na+]", "CC(O)C(=O)[O-].[Na+]", False),  # pyruvate and lactate
+        ("CC#CC(=O)[O-].[Na+]", "CCCC(=O)[O-].[Na+]", False),  # butynoate and butyrate
+        ("[LiH]", "[H-].[Li+]", True),
+        ("CCC[CH2][Sn]", "CCC[CH2][SnH3]", False),
+        ("O=S(=O)([O-])[O-].[Fe+2]", "O=S(=O)([O-])O.[Fe+]", False),
+        ("Oc1ccccc1.[Na]", "[Na+].[O-]c1ccccc1", False),
     ],
 )
 def test_is_same_substance(first: str, second: str, expected: bool) -> None:
     assert is_same_substance(first, second) is expected
+    assert is_same_substance(second, first) is expected
+
+
+@pytest.mark.parametrize(
+    ("smiles", "other", "expected"),
+    [
+        ("[Na+].[O-]c1ccccc1", "Oc1ccccc1.[Na]", True),
+        ("[Na+].[O-]c1ccccc1.O", "Oc1ccccc1.[Na]", True),
+        ("[Na+].[O-]c1ccccc1", "Oc1ccccc1.[Na+]", True),  # a charge is left over
+        ("Oc1ccccc1.[Na]", "[Na+].[O-]c1ccccc1", False),
+        ("Oc1ccccc1.[Na]", "Oc1ccccc1.[Na]", False),
+        ("[Na+].[O-]c1ccccc1C", "Oc1ccccc1.[Na]", False),  # another phenol
+        ("CC(=O)O", "CC(=O)[O-]", False),  # an ion on purpose
+        ("[Na+]", "[Na]", False),
+        ("[Li+].[H-]", "[LiH]", False),
+    ],
+)
+def test_completes_salt(smiles: str, other: str, expected: bool) -> None:
+    assert completes_salt(smiles, other) is expected
 
 
 @pytest.mark.parametrize(
@@ -155,3 +185,35 @@ def test_is_same_substance(first: str, second: str, expected: bool) -> None:
 )
 def test_count_centers(smiles: str, count: int) -> None:
     assert count_centers(smiles) == count
+
+
+@pytest.mark.parametrize(
+    ("smiles", "expected"), [("CCO", False), ("CC(N)O", True), ("C[C@H](N)O", False)]
+)
+def test_has_open_center(smiles: str, expected: bool) -> None:
+    assert has_open_center(smiles) is expected
+
+
+@pytest.mark.parametrize(
+    ("smiles", "expected"),
+    [
+        ("O=C[C@H](O)[C@@H](O)[C@H](O)[C@H](O)CO", True),  # glucose
+        ("O=C(CO)[C@@H](O)[C@H](O)[C@H](O)CO", True),  # fructose
+        ("O=CC[C@H](O)[C@H](O)CO", True),  # deoxyribose
+        ("OC[C@H]1OC(O)[C@H](O)[C@@H](O)[C@@H]1O", False),  # already a ring
+        ("O=CC(O)CO", False),  # too short for a ring
+        ("OCC(O)C(O)C(O)CO", False),  # nothing that could close it
+        ("O=C(O)[C@H](O)[C@@H](O)[C@H](O)[C@H](O)CO", False),  # gluconic acid
+        ("O=CC1CC(O)C(O)C1", False),
+    ],
+)
+def test_is_open_sugar(smiles: str, expected: bool) -> None:
+    assert is_open_sugar(smiles) is expected
+
+
+@pytest.mark.parametrize(
+    ("smiles", "expected"),
+    [("F[C]Cl", True), ("[S]Cl", True), ("[C]", False), ("CCO", False), ("Cl[Fe]Cl", False)],
+)
+def test_has_free_valence(smiles: str, expected: bool) -> None:
+    assert has_free_valence(smiles) is expected

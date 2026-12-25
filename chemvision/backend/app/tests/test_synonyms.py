@@ -31,6 +31,7 @@ def table() -> SynonymTable:
         ("citreamicin \N{GREEK SMALL LETTER ZETA}", "citreamicin zeta"),
         ("PO\N{GREEK SMALL LETTER FINAL SIGMA}\N{GREEK SMALL LETTER OMEGA}", "posigmaomega"),
         ("Cer 38:1;2", "cer 38:1; 2"),
+        ("H\N{SUBSCRIPT TWO}O", "h2o"),
     ],
 )
 def test_small_differences_in_typing_do_not_matter(typed: str, key: str) -> None:
@@ -73,6 +74,16 @@ def test_structures_can_be_read(table: SynonymTable) -> None:
     for line in table._text.decode().splitlines()[::100]:
         for smiles in line.split("\t")[2].split("; "):
             assert Chem.MolFromSmiles(smiles) is not None, smiles
+
+
+def test_suggested_names_can_be_found(table: SynonymTable) -> None:
+    """The answer to an unclear name is a list of others, which people then enter."""
+    lines = [line.split("\t") for line in table._text.decode().splitlines()]
+    suggestions = {name for ids, names, *_ in lines if "; " in ids for name in names.split("; ")}
+    assert len(suggestions) > 1_000
+    missing = {name for name in suggestions if table.find(name) is None}
+    # OPSIN reads these
+    assert missing == {"1,4,8,11-tetraazacyclotetradecane-1,4,8,11-tetraacetic acid"}
 
 
 def test_names_that_were_checked_by_hand(table: SynonymTable) -> None:

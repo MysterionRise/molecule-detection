@@ -120,6 +120,11 @@ def _explain(smiles: str, engine_warnings: list[list[str]]) -> list[str]:
             + (f"another molecule: {listed}." if len(meanings) == 1 else f"{listed}.")
             + " Check which one you mean."
         )
+    if texts.pop("UNSTATED_CHARGE", []):
+        explained.append(
+            "This metal forms several such compounds, and the name does not say which one it means. "
+            'A number after the metal does, as in "iron(III) oxide".'
+        )
     if texts.pop("LOOSE_NAME", []):
         explained.append(
             "This name can also stand for other molecules. Check that this is the one you mean."
@@ -157,6 +162,15 @@ def _explain(smiles: str, engine_warnings: list[list[str]]) -> list[str]:
         explained.append(
             f'The "{sign}" in this name was ignored, because it does not say how the atoms are '
             "arranged. The drawing may show the other mirror image, or none in particular."
+        )
+    if texts.pop("OPEN_CHAIN", []):
+        explained.append(
+            "This is the open chain of a sugar. In water, most of its molecules form a ring."
+        )
+    if texts.pop("FREE_VALENCE", []):
+        explained.append(
+            "An atom in this structure has room for one more bond, as in a radical. An ordinary "
+            "molecule has no such atom, so check the name."
         )
     # Anything else in OPSIN's own words
     others = [text for kind_texts in texts.values() for text in kind_texts]

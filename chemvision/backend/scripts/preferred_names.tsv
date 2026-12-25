@@ -56,7 +56,7 @@ nac	28939		not a less known compound with this code
 tco	73156		not a less known compound with this code
 baa	47264		not a less known compound with this code
 dg	17172		not a less known compound with this code
-teta	61030 39501		two compounds
+teta	61030 39501	1,4,8,11-tetraazacyclotetradecane-1,4,8,11-tetraacetic acid; triethylenetetramine	two compounds
 co	17245 27638		carbon monoxide or cobalt
 hf	29228 33343		hydrogen fluoride or hafnium
 no	16480		not nobelium
@@ -115,3 +115,511 @@ diazolidinylurea	136014		OPSIN draws an older structure
 s-propylcysteine	176473		OPSIN takes the S for a mirror image
 n-acetylcysteine amide	231847		OPSIN puts the acetyl group on the wrong nitrogen
 hydrazobenzene			listed for phenylhydrazine
+5fu	46345		listed for another compound
+testosterone oenanthate	9464		listed for monocrotaline
+2,4,5-tp	34758		not listed
+3,3'-iminodipropylamine	16841		listed for another amine
+4-azaheptamethylenediamine	16841		listed for another amine
+neguvon	6908		listed for triclofos
+hexadecyl aldehyde	17600		listed for an alcohol
+3-hydroxy-kynurenine	1547		listed for another acid
+dehydrotestosterone	34584		listed for another steroid
+parasal	27565		listed for another acid
+sulfan blue	34906		not a less similar dye
+acid blue 1	34906		not a less similar dye
+patent blue vf	34906		not a less similar dye
+diglycine	17201		the dipeptide, not iminodiacetic acid
+p-aba	30753		listed for another acid
+dianin's compound			listed for bisphenol A
+dicyclohexano-18-crown-6			listed for dibenzo-18-crown-6
+nitromin			listed for nitroglycerin
+mitomen			listed for nitroglycerin
+nitrophen			listed for 2,4-dinitrophenol
+fludrocortone			listed for the acetate of the drug
+cff			listed for a dipeptide with this sequence
+octyl glucoside	41128		the detergent
+kf	66872		not a dipeptide
+ndma	35807		not a less known compound with this code
+dmds	4608		not a less known compound with this code
+bap	29865 29022		two compounds
+ptu	8502 46261		two compounds
+csf			listed for a peptide, but means a family of proteins
+tmah			listed for a compound with a phenyl group
+no2			listed for nitrite; the entry of nitrogen dioxide has no usable structure
+cbdca			listed for a part of carboplatin
+o2-			listed for oxide; the entry of superoxide has no usable structure
+niacin	15940		not nicotinamide
+nmda	31882		not a less known compound with this code
+ki	8346		not a dipeptide
+hi	43451		not a dipeptide
+so3	29384		not the sulfite ion
+glcnac	506227		leaves the form of the ring open
+ala	16977 27432		an amino acid and a fatty acid
+b2	17015 51707		the vitamin or the molecule of two atoms
+mercury chloride	31823 33050		two compounds
+gold			OPSIN reads it; also listed for a dipeptide
+cobalt			OPSIN reads it; also listed for an insecticide
+boron			OPSIN reads it; also listed for the molecule of two atoms
+isoamyl alcohol			OPSIN reads it; also listed for pentan-3-ol
+calcium hydroxide			OPSIN reads it; also listed with one hydroxide
+magnesium hydroxide			OPSIN reads it; also listed with one hydroxide
+barium hydroxide			OPSIN reads it; listed with one hydroxide
+cyanogen	29308		not the radical
+glucose	4167		a ring in water, not an open chain
+d-glucose	4167		a ring in water, not an open chain
+d-(+)-glucose	4167		a ring in water, not an open chain
+dextrose	4167		a ring in water, not an open chain
+galactose	4139		a ring in water, not an open chain
+d-galactose	4139		a ring in water, not an open chain
+mannose	4208		a ring in water, not an open chain
+d-mannose	4208		a ring in water, not an open chain
+fructose	37714		a ring in water, not an open chain
+d-fructose	37714		a ring in water, not an open chain
+ribose	47006		a ring in water, not an open chain
+d-ribose	47006		a ring in water, not an open chain
+xylose	53455		a ring in water, not an open chain
+d-xylose	53455		a ring in water, not an open chain
+d-arabinose	46994		a ring in water, not an open chain
+l-arabinose	17535		a ring in water, not an open chain
+rhamnose	62346		a ring in water, not an open chain
+l-rhamnose	62346		a ring in water, not an open chain
+fucose	2181		a ring in water, not an open chain
+l-fucose	2181		a ring in water, not an open chain
+colchicine	27882		the natural mirror image
+noradrenaline	18357		the natural mirror image
+adrenaline	28918		the natural mirror image
+estradiol	16469		the natural form
+dihydrotestosterone	16330		the natural form
+ropivacaine	8890		the drug is one mirror image
+timolol	9599		the drug is one mirror image
+selegiline	9086		the drug is one mirror image
+duloxetine	36795		the drug is one mirror image
+gibberellic acid	28833		the natural form
+trehalose	16551		the natural form
+retinol	17336		the natural form
+retinoic acid	15367		the natural form
+chloroprednisone	135618		listed for prednisone, too
+gramicidin			listed for gramicidin S, but means a mix of other peptides
+xanthan			listed for xanthene, but means a polymer
+chamomile			listed for apigenin, but means a plant
+coproporphyrin i			listed for the porphyrinogen
+coproporphyrin iii			listed for the porphyrinogen
+(+)-ketamine	60799 580604	esketamine; (R)-ketamine	the sign differs between the base and its hydrochloride
+(-)-ketamine	60799 580604	esketamine; (R)-ketamine	the sign differs between the base and its hydrochloride
+(s)-(+)-ketamine	60799		not listed
+(r)-(-)-ketamine	580604		not listed
+s-(+)-ketamine	60799		not listed
+r-(-)-ketamine	580604		not listed
+naphazoline	93363		the base, not its hydrochloride
+carbidopa	39585		without water
+thiamine	18385		the ion, not its chloride
+r-43512	2896		listed for tecastemizole
+sphing-4-enine	16393		the usual form
+octyldodecanol			listed for icosan-9-ol
+cortisona	16962		listed for Cortisone acetate
+mebryl			listed for bromebric acid
+diisopropylmethylamine			listed for 2,4-dimethylpentan-3-amine
+tricyclamol	135284		listed for procyclidine
+s3qel1.2	232783		listed for S3QEL 2
+isobutylacetate	50569		listed for isocaproate
+fluocinolide (acetate)	5109		listed for fluocinolone acetonide
+(rs)-laudanosoline	31764		listed for rac-laudanosoline
+dihydromyricetin	28429		the usual form
+aminohydroxybutyric acid	16080		listed for 2-amino-2-hydroxybutanoic acid
+abscisic acid	2365		the usual form
+(±)-lorazepam	6539		listed for lormetazepam
+8-oxoguanosine	90031		listed for 8-hydroxy-2'-deoxyguanosine
+eucalyptol	27961		the usual form
+o-propanoylcarnitine	53210		the usual form
+archaetidylserine	75075		listed for 2,3-bis-O-(geranylgeranyl)-sn-glycero-3-phospho-L-serine
+thioacetazone	748775		the usual form
+s-4-fluorobenzoyl-coa	27677		listed for 3-fluorobenzoyl-CoA
+d-glucose 1-phosphate	29042		the usual form
+sorbitan palmitate	190605		the usual form
+dg(16:0/16:0/0:0)[rac]	78090		listed for dihexadecanoyl phosphatidic acid
+n-(2(6-hydroxy-5-methoxy-1h-indol-3-yl)ethyl)acetamide	2198		listed for formyl-5-hydroxykynurenamine
+glycoluril	37083		the usual form
+.alpha.-isospartein	81074		listed for genistein
+aniline sulfate			listed for benzenamine sulfate
+c24			a number of carbon atoms, not a name
+ethinyl estradiol sulfonate	135643		listed for 17α-ethynylestradiol 3-sulfate
+hcy	17588		the usual form
+macrobin	81712		listed for clostebol
+glutaconic acid	15670		the usual form
+o-chloroxazepam	6539		listed for lormetazepam
+combelen			listed for promazine
+temetex	31484		listed for diflucortolone
+chlorprothixenum	50931		the usual form
+bde-47	81584		listed for 2,4-dibromo-5-(2,4-dibromophenoxy)phenol
+ci 42535	90108		listed for crystal violet
+trans-3,7-dimethylocta-1,3,6-triene	64280		the usual form
+2-phenyl-oxazolone	60296		listed for 4-(ethoxymethylene)-2-phenyloxazol-5-one
+c23			a number of carbon atoms, not a name
+diazirine	51620		listed for diazomethane
+sulfa-hitech	4608		listed for Dimethyl trisulfide
+mustron	31913		listed for nitroglycerin
+perfluorosulfonic acid	184691		listed for fluorosulfonic acid
+di-iso-octyl phthalate	34710		listed for bis(2-ethylhexyl) phthalate
+o-phosphoserine	15811		the usual form
+retinal	17898		the usual form
+aztreonam-lysine	755932		listed for aztreonyl-L-lysine
+c11			a number of carbon atoms, not a name
+camphane	41341		the usual form
+quercetin 3-o-glucoside	68352		listed for quercetin 3-O-β-D-glucofuranoside
+amerol	40036 758431		two compounds
+diethylmethylamine			listed for pentan-3-amine
+acid blue v	34906		listed for isosulfan blue
+flegyl	6909		listed for metronidazole benzoate
+chlormadinon			listed for Chlormadinone acetate
+beta-farnesene	10418		the usual form
+isocitric acid	151		the usual form
+compound b	16827		listed for 7-ethoxy-N3-(2-furanylmethyl)-3,9-acridinediamine
+methylsulfadiazine	102130		listed for sulfaperin
+para-hydroxyphenyl glycine	50418		listed for N-(p-hydroxyphenyl)glycine
+oxazine 170 perchlorate			listed for oxazine-170
+chlor	29310		listed for chlorine atom
+c.i. food blue 3	34906		listed for isosulfan blue
+methylacetate	77700		listed for propionate
+17.alpha.-hydroxyprogesterone	17252		listed for Hydroxyprogesterone caproate
+triciribina	65310		listed for triciribine phosphate
+alpha-malt sugar	18167		the usual form
+alpha-bisabolol	125		the usual form
+zeatin riboside	71693		the usual form
+tetrahydrofolic acid	15635		the usual form
+citrical	3311 190513		two compounds
+nitromin hydrochloride	31913		listed for nitroglycerin
+ursodeoxy cholic acid	9907		listed for tauroursodeoxycholic acid
+farnesoic acid	84162		the usual form
+flammazine	9142		listed for sulfacetamide sodium
+topaquinone	36076		the usual form
+6-methylprednisolone	6888		the usual form
+mdl 72222	752872		listed for tropanyl 3,5-dimethylbenzoate
+cp-10423-18	749877		listed for Pyrantel pamoate
+flagyl-s	50688		listed for metronidazole
+lysophosphatidylcholine(20:4/0:0)	74344		listed for 1-[(8Z,11Z,14Z,17Z)-icosatetraenoyl]-sn-glycero-3-phosphocholine
+propylformate	173323		listed for butyrate
+inuline	2759		the usual form
+1-(methylphenyl)ethan-1-one	145958		listed for 1,4-bis(2-ethylhexyl) sulfosuccinate
+eosin ys	52053		listed for bromoeosin
+met	16643		the usual form
+sumatra camphor	15393		the usual form
+asn	17196		the usual form
+patent blue violet	34906		listed for isosulfan blue
+deoxy cholate	23614		listed for taurodeoxycholic acid
+ampelopsin	28429		the usual form
+monosodium glutamate	64243		the usual form
+prolina	17203		the usual form
+lead fluoride			listed for lead tetrafluoride
+glu	16015		the usual form
+beta-caryophyllene	10357		the usual form
+retinoate	35291		the usual form
+asp	17053		the usual form
+lac dye	90186		listed for 4-{[4-(dimethylamino)phenyl]diazenyl}phenyl-β-lactoside
+abscisate	62071		the usual form
+urocanic acid	30817		the usual form
+anhydrous borax			listed for disodium tetraborate
+1,1-diureidisobutane			listed for isosorbide mononitrate
+24:5(n-3)	77360		listed for (9Z,12Z,15Z,18Z,21Z)-tetracosapentaenoyl-CoA
+stercobilin	29023		the usual form
+chlorprothixene	50931		the usual form
+metisazone	749842		the usual form
+chlorosulfuric acid			listed for sulfuryl dichloride
+alfadione			listed for Alphaxolone
+c5			a number of carbon atoms, not a name
+3-hydroxyisovaleryl-coenzyme a	28291		listed for 3-hydroxy-3-methylbutyl-CoA
+selegilina	9086		the usual form
+dipropylamine, 3,3'-diamino-	16841		listed for lacidipine
+hnu			listed for photon
+n-acetylmethionine	21557		the usual form
+oxigeno	15379		listed for oxygen atom
+pf04217329	751579		listed for taprenepag
+2-[(octyloxy)carbonyl]benzoic acid	132583		listed for monopentyl phthalate
+resveratrol	45713		the usual form
+menthofuran	6750		the usual form
+marmesin	6695		the usual form
+4',5,6,7-tetrahydroxyflavanone	80809		listed for scutellarein
+d-threo-2-pentulose	17140		listed for D-xylulose 1,5-bisphosphate
+azd2811	91367		listed for AZT-1152
+nerisone	31484		listed for diflucortolone
+pentylformate	173428		listed for hexanoate
+aclatonium napadisilate			listed for aclatonium
+methionine sulfone	21363		the usual form
+4-hydroxycinnamic acid	32374		the usual form
+disulfide dimethyl	4608		listed for Dimethyl trisulfide
+5-methylguaiacol	194904		listed for 2-Methoxy-4-methylphenol
+7-hydroxy--2h-1-benzopyran-2-one	27510		listed for osthenol
+l-gulonolactone	17587		the usual form
+8-(acetyl-9h-fluoren-2-ylamino)-2'-deoxyguanosine	75810		listed for N-(deoxyguanosin-8-yl)-2-aminofluorene
+9-[2-hydroxy-1-(hydroxymethyl)-ethoxymethyl]guanine	465284		listed for penciclovir
+org-nc-45	9940		listed for glycopyrronium bromide
+o-chlorooxazepam	6539		listed for lormetazepam
+(-)-.alpha.-isosparteine	81074		listed for genistein
+cf101	73286		listed for piclidenoson
+prophos	38665		listed for propham
+pulegone	35596		the usual form
+selegilinum	9086		the usual form
+n-propylacetate	40116		listed for valerate
+prunasin	17396		the usual form
+desoxicortona	16973		listed for Deoxycorticosterone acetate
+erythrosin(e)	61000		listed for erythrosin
+trans-azobenzene	58996		the usual form
+roxit	32107		listed for roxatidine
+lithonate	6504		listed for lithium citrate tetrahydrate
+5-hydroxyindolacetic acid	27823		listed for 5-Hydroxytryptophol
+tungstate(vi) ion	46502		listed for (SPY-5)-pentaoxotungstate(4−)
+chlormadinone			listed for Chlormadinone acetate
+cincain	247956		listed for 2-phenyl-4-quinolinecarboxylic acid
+hfa	39429		listed for fluoroacetic acid
+phenethyl 2-methylpropanoate	87409		listed for phenethyl butyrate
+diflucortolone 21-valerate	31484		listed for diflucortolone
+carnitine	16347		the usual form
+phe	17295		the usual form
+anethole	35616		the usual form
+inositol	17268		the usual form
+m-hydroxycinnamic acid	32357		the usual form
+tetradecyl hydrogen sulfate	135234		listed for tetradecyl sulfonic acid
+omega,e, octa-z-decaprenyl phosphate	66867		listed for (2Z,6Z,10Z,14Z,18Z,22Z,26Z,30Z,34E)-decaprenyl diphosphate
+cori ester	29042		the usual form
+kynurenine	16946		the usual form
+leu	15603		the usual form
+c22			a number of carbon atoms, not a name
+n-methyltryptophan	93824		listed for 1-methyltryptophan
+4-methylsulfinylbut-3-enylglucosinolate	190725		listed for glucoraphenin(1−)
+nle	18347		the usual form
+oxygen fluoride	30494		listed for fluoridooxygen(•)
+beta-lactate	16510		listed for lactate
+bromo	29224		listed for bromine atom
+anabasine	74		the usual form
+hydroxy-l-proline	18095		the usual form
+ch3-co-o-ch3	77700		listed for ethyl acetate
+inositol niacinate	31699		the usual form
+clormadinona			listed for Chlormadinone acetate
+n-hydroxy-aabp	16434		listed for N-acetyl-L-histidine
+15d-pgd2			listed for 15-deoxy-Δ12,14-prostaglandin D2
+alpha-crotonic acid	41131		the usual form
+dmpc	45240		the usual form
+amylacetic ester	87362		listed for isoamyl acetate
+erythrol	17113		the usual form
+hydroxyindoleacetic acid	27823		listed for 5-Hydroxytryptophol
+ethylformate	52342		listed for propionate
+hexanone	89206		listed for Methyl isobutyl ketone
+bathophenanthrolinedisulfonic acid	78159		listed for bathophenanthrolinedisulfonic acid disodium salt trihydrate
+abovis			listed for aclatonium
+quemicetina	17698		listed for chloramphenicol palmitate
+mirenil	5126		listed for fluphenazine decanoate
+lys	18019		the usual form
+delta-cadinene	15385		the usual form
+tyr	17895		the usual form
+isobutylenediurea			listed for isosorbide mononitrate
+clorprotixeno	50931		the usual form
+gantrisin	102484		listed for sulfisoxazole acetyl
+pipecolinic acid	30913		the usual form
+5-hydroxy-indole-acetic acid	27823		listed for 5-Hydroxytryptophol
+desthiobiotin	42280		the usual form
+.alpha.-sparteine	81074		listed for genistein
+p 276-00	231364		listed for p-276-00
+acitretin	50173		the usual form
+c10			a number of carbon atoms, not a name
+1,2-dihexadecanoyl-rac-glycerol	78090		listed for dihexadecanoyl phosphatidic acid
+ethylhydrocupreine	86455		the usual form
+curacit	61219		listed for suxethonium chloride
+erythrite	17113		the usual form
+inositol hexanicotinate	31699		the usual form
+(±)-laudanosoline	31764		listed for rac-laudanosoline
+n-ac-met	21557		the usual form
+cp-448 187-01	756328		listed for efletirizine dihydrochloride
+mioartrina	3419		listed for Mebutamate
+isopropylacetate	230546		listed for isovalerate
+4'-hydroxycinnamic acid	32374		the usual form
+c.i. acid blue 1	34906		listed for isosulfan blue
+sodium borate anhydrous			listed for disodium tetraborate
+cys	17561		the usual form
+miradol	32168		listed for paracetamol
+bal 9141-000	140407		listed for ceftobiprole medocaril
+n-(tetradecanoyl)-sphing-4-enine-1-phosphocholine	64486		listed for SM(d18:0/14:0)
+c12			a number of carbon atoms, not a name
+hmu	16964		listed for hydrogen muonium
+trp	16828		the usual form
+exp3174	74125		listed for losartan
+cinnamaldehyde	16731		the usual form
+bitc	17484		listed for butyl isothiocyanate
+isobutyldiurea			listed for isosorbide mononitrate
+iodium	17606		listed for iodine atom
+butylacetate	31328		listed for hexanoate
+methostenol	18378		the usual form
+methylpropanoate	89873		listed for isobutyrate
+prephenate	29934		the usual form
+cry	17754 230543		two compounds
+diuresal	3640 47426		two compounds
+roniacol	31907 45213		two compounds
+belamarine	2415 6601		two compounds
+placidex	46195 134916		two compounds
+methyl green cation	87650 88289		two compounds
+methyl green	87649 88288		two compounds
+modane	3125 3682		two compounds
+epoxylinalool	88534 144708		two compounds
+fast blue b	82321 87629		two compounds
+pff	44909 61074		two compounds
+maxivent	2549 94714		two compounds
+ansilan	5119 31807		two compounds
+adaptol	135214 136038		two compounds
+stabinol	3650 749832		two compounds
+tineafax	9620 32313		two compounds
+lissolamine v	3565 3567		two compounds
+dava	15887 36373		two compounds
+noral	46195 180943		two compounds
+cpc	32915 165822		two compounds
+sophorin	4055 28527		two compounds
+micromite	34703 133619		two compounds
+vagisil	6456 116735		two compounds
+metox	6842 6899		two compounds
+pantocid	7915 749781		two compounds
+kapilon	31164 134997		two compounds
+nobacter	3131 48347		two compounds
+legumex	73173 81806		two compounds
+malacide	6651 8673		two compounds
+nuril	4785 75250		two compounds
+caprin	15365 77388		two compounds
+caldine	16841 135737		two compounds
+vernolate	82219 84026		two compounds
+sulfanidyl	29316 45373		two compounds
+cradocap	3565 3567		two compounds
+etimid	4885 92269		two compounds
+benzamine	17296 754605		two compounds
+elyzol	6909 50688		two compounds
+gevilon	5296 134805		two compounds
+methenamide	29202 94513		two compounds
+cortate	3897 34671		two compounds
+3po	39949 144367		two compounds
+urex	6825 47426		two compounds
+oro	16742 29287		two compounds
+ovahormon	16469 77006		two compounds
+testoral	5120 17347		two compounds
+evac-q-tabs	3125 34914		two compounds
+icacine	5859 37945		two compounds
+serenal	7823 31944		two compounds
+mcpp	10588 75704		two compounds
+vi-dom-a	17336 17616		two compounds
+streptol	45373 213344		two compounds
+uromide	71419 134891		two compounds
+propam	8421 49575		two compounds
+hcch	24536 27518		two compounds
+pacitran	49575 754641		two compounds
+optimum	17579 28619		two compounds
+p-nitrophenylacetate	78348 82635		two compounds
+phenamine	2679 134848		two compounds
+chloraseptic	15882 116735		two compounds
+isotrate	6061 6062		two compounds
+hydrex	28312 47426		two compounds
+gentimon	991 134807		two compounds
+alflorone	5102 50885		two compounds
+taxus	9397 45863		two compounds
+dexacort	4462 41879		two compounds
+salinex	26710 47426		two compounds
+carbyne	33421 51383		two compounds
+phlogont	76258 86541		two compounds
+chlorasol	17698 32146		two compounds
+cyanidine	27843 30259		two compounds
+parasept	32063 88542		two compounds
+bilevon	5693 135460		two compounds
+curan	8776 35948		two compounds
+ethyl carbonate	50849 173463		two compounds
+tu	36946 348530		two compounds
+urosin	2904 40279		two compounds
+imox	2676 133232		two compounds
+orabet	6802 27999		two compounds
+manage	81750 81767		two compounds
+viadil	95304 135433		two compounds
+delipid	3750 135235		two compounds
+neophylline	2659 4728		two compounds
+f-cortef	5102 50885		two compounds
+eradex	34631 38822		two compounds
+vistaril	5818 31680		two compounds
+prodex	4462 41879		two compounds
+cetavlex	3565 3567		two compounds
+cetavlon	3565 3567		two compounds
+azaron	78309 749248		two compounds
+amyl nitrite	55344 755931		two compounds
+urisal	53258 100147		two compounds
+isaphen	135358 135638		two compounds
+melfax	6741 8776		two compounds
+dormalon	7581 31912		two compounds
+acid green	87065 90112		two compounds
+ppda	51403 189866		two compounds
+shirlan	81843 239133		two compounds
+afaxin	17336 17616		two compounds
+acticin	15367 34911		two compounds
+nitrogen trioxide	29329 29799		two compounds
+clm	17698 71615		two compounds
+pyrimidinol	53577 83445		two compounds
+torch	17151 17192		two compounds
+adrenalex	3897 16962		two compounds
+diazil	94775 102265		two compounds
+urbasone	6888 6890		two compounds
+bzf	35260 44718		two compounds
+del-vi-a	17336 17616		two compounds
+alodan	31984 82098		two compounds
+nemex	18624 749960		two compounds
+marex	5818 6709		two compounds
+vertisal	6909 50688		two compounds
+tetrasulfur	29401 33401		two compounds
+dhdt	132171 179581		two compounds
+suticide	3565 3567		two compounds
+astonin	5102 50885		two compounds
+prelude	8434 53775		two compounds
+quilonorm	6504 63045		two compounds
+mycil	3642 9620		two compounds
+evalose	6359 30983		two compounds
+modalina	45951 754714		two compounds
+synalgos			a product with several active substances
+eskamel			a product with several active substances
+super anahist			a product with several active substances
+medilave			a product with several active substances
+symbyax			a product with several active substances
+polycillin-prb	8426 28971		a product with two active substances
+thalamonal	31602 4717		a product with two active substances
+achromycin	17939 27902		not the components of other products of this brand
+c12-16 alcohols			a mixture
+cetostearyl alcohol			a mixture
+triglycerides, medium-chain			a mixture
+octoxynol 9			listed with too few units
+octoxynol-9			listed with too few units
+peg-9 octyl phenyl ether			listed with too few units
+iso			usually means something that ChEBI does not list here
+aas			usually means something that ChEBI does not list here
+das			usually means something that ChEBI does not list here
+npy			usually means something that ChEBI does not list here
+sodium salt			not a name
+compound 21			a label that many papers use
+compound-21			a label that many papers use
+digalactosylceramide			a family of molecules
+isomaltosaccharide			a family of molecules
+-n-butyl-phthalate			a family of molecules
+(2s,3r,4e)-2-acylamino-1,3-octadec-4-enediol			a family of molecules
+(2s,3r,4e)-2-acylaminooctadec-4-ene-1,3-diol			a family of molecules
+tungsten oxide			listed for a ring in the gas phase
+n-acetylasparagine			listed with the wrong structure
+4-tert-octylphenol	34445		also listed for p-tert-Amylphenol
+p-tert-octylphenol	34445		also listed for p-tert-Amylphenol
+p-(tert-octyl)-phenol	34445		also listed for p-tert-Amylphenol
+para-tert-octylphenol	34445		also listed for p-tert-Amylphenol
+octylphenol pt	34445		also listed for p-tert-Amylphenol
+p-terc.oktylfenol	34445		also listed for p-tert-Amylphenol
+4-(1,1,3,3-tetramethylbutyl)phenol	34445		also listed for p-tert-Amylphenol
+p-octylphenol			listed for p-tert-Amylphenol
+p-octylphenol (van)			listed for p-tert-Amylphenol
+4-octanolide	145738		also listed for 4-butyl-γ-butyrolactone
+ethynide			listed for dicarbide(1−)
+bicarnesine			listed for carnitinamide chloride
+l-propoxyphene hydrochloride			listed with the wrong arrangement
+sodium borate, anhydrous			listed for the hydrate
+1-propenylacetate			listed for pent-3-enoic acid
+cyclohexylmethylamine			listed for N-methylcyclohexylamine
+didesmethylsibutramine			listed for sibutramine
+tetrapropylamine			listed for tetrapropylammonium
+isobutylcarbylamine			listed for isopentylamine
+methylcarbylamine			listed for methyl isocyanate
+ci 42045	34906		listed for isosulfan blue
+c.i. 42045	34906		listed for isosulfan blue
+food blue 3	34906		listed for isosulfan blue
+(6s)-tetrahydrofolate	57453		the usual charge
