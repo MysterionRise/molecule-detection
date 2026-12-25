@@ -52,6 +52,8 @@ run_check "Frontend: Install locked dependencies" pnpm install --frozen-lockfile
 run_check "Frontend: ESLint" pnpm lint
 run_check "Frontend: Vitest with coverage" pnpm test:coverage
 run_check "Frontend: Build" pnpm build
+run_check "Frontend: Install Chromium" pnpm exec playwright install --only-shell chromium
+run_check "Frontend: Browser tests" pnpm test:e2e
 
 section "Docker"
 cd .. || exit 1
