@@ -1,4 +1,4 @@
-"""Child process that turns names into structures with OPSIN and RDKit.
+"""Child process that turns names into structures with OPSIN, a table of other names, and RDKit.
 
 Reads one request per line from stdin, as JSON, and writes one JSON reply per line to stdout. A reply
 carries the id of its request.
@@ -20,7 +20,13 @@ import jdk4py
 import jpype
 
 from app.services.stereo import find_unshown_stereo
-from app.services.structures import InvalidMoleculeError, TooManyAtomsError, describe
+from app.services.structures import (
+    InvalidMoleculeError,
+    TooManyAtomsError,
+    describe,
+    is_same_skeleton,
+)
+from app.services.synonyms import Synonym, SynonymTable
 
 # The parent stops slow work much earlier. This is for a worker whose parent was killed meanwhile
 MAX_SECONDS = 60.0
@@ -55,8 +61,41 @@ def _start_opsin() -> Any:
     return jpype.JClass("uk.ac.cam.ch.wwmm.opsin.NameToStructure").getInstance()
 
 
-def convert(opsin: Any, name: str) -> dict[str, Any]:
-    """Read one name. The "status" of the reply says how it went."""
+def convert(opsin: Any, table: SynonymTable, name: str) -> dict[str, Any]:
+    """Convert one name. The "status" of the reply says how it went.
+
+    OPSIN reads a name piece by piece; the table knows it as a whole. If both have an answer and
+    they differ, the table is right if this is an official name, such as "methyldopa". For other
+    names, either can be wrong, so the reply is OPSIN's, with a warning.
+    """
+    reply = read_systematic_name(opsin, name)
+    entry = table.find(name)
+    if entry is None:
+        return reply
+    if reply["status"] != "ok":
+        return use_table(entry, [])
+    if entry.smiles and is_same_skeleton(entry.smiles, reply["smiles"]):
+        return reply
+    if entry.smiles and entry.is_official:
+        return use_table(entry, [["OTHER_READING", ""]])
+    return {**reply, "warnings": reply["warnings"] + [["OTHER_MEANING", n] for n in entry.names]}
+
+
+def use_table(entry: Synonym, warnings: list[list[str]]) -> dict[str, Any]:
+    """Reply with what the table says."""
+    if not entry.smiles:
+        return {"status": "unclear", "meanings": entry.names}
+    if entry.is_racemate:
+        warnings = [*warnings, ["RACEMIC", ""]]
+    if entry.is_loose:
+        warnings = [*warnings, ["LOOSE_NAME", ""]]
+    synonym = {"id": entry.ids[0], "name": entry.names[0]}
+    structure = asdict(describe(entry.smiles))
+    return {"status": "ok", "warnings": warnings, "synonym": synonym, **structure}
+
+
+def read_systematic_name(opsin: Any, name: str) -> dict[str, Any]:
+    """Read one name with OPSIN."""
     # The Java bridge fails on characters outside the basic plane, such as emoji
     if any(ord(character) > 0xFFFF for character in name):
         return {"status": "unreadable", "reason": "Unsupported character"}
@@ -119,7 +158,8 @@ def main() -> None:
     replies = _take_over_stdout()  # before Java starts
     faulthandler.dump_traceback_later(MAX_SECONDS, exit=True)
     opsin = _start_opsin()
-    serve(replies, lambda name: convert(opsin, name))
+    table = SynonymTable()
+    serve(replies, lambda name: convert(opsin, table, name))
 
 
 if __name__ == "__main__":

@@ -30,6 +30,20 @@ class TestNameToStructure:
             "inchikey": "QWTDNUCVQCZILF-UHFFFAOYSA-N",
             "warnings": [],
             "source": "tool",
+            "synonym": None,
+        }
+
+    def test_everyday_name_says_where_it_was_found(self, client: TestClient) -> None:
+        """Test a name that only the synonym table knows."""
+        response = client.post("/api/name-to-structure", json={"name": "Aspirin"})
+
+        assert response.status_code == 200
+        data = response.json()
+        assert data["source"] == "synonym"
+        assert data["synonym"] == {
+            "id": "CHEBI:15365",
+            "name": "acetylsalicylic acid",
+            "url": "https://www.ebi.ac.uk/chebi/CHEBI:15365",
         }
 
     def test_warnings_are_passed_on(self, client: TestClient) -> None:
@@ -44,6 +58,7 @@ class TestNameToStructure:
         [
             ("some-unknown-molecule", "NAME_NOT_RECOGNIZED"),
             ("   ", "NAME_NOT_RECOGNIZED"),
+            ("vitamin D", "NAME_AMBIGUOUS"),
             ("dimethylchloranuide", "INVALID_STRUCTURE"),
             ("kiliane", "STRUCTURE_TOO_LARGE"),
         ],

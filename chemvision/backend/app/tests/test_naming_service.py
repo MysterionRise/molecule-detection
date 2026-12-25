@@ -6,6 +6,7 @@ They compare molecules, not text: the same molecule can be written as many diffe
 import csv
 import gzip
 import json
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -15,6 +16,7 @@ from rdkit import Chem
 from app.models.schemas import NameToStructureRequest
 from app.services import naming
 from app.services.errors import (
+    AmbiguousNameError,
     ConversionError,
     InvalidStructureError,
     NameNotRecognizedError,
@@ -22,6 +24,7 @@ from app.services.errors import (
     StructureTooLargeError,
 )
 from app.services.opsin import OpsinEngine
+from app.services.structures import is_same_skeleton
 
 DATA = Path(__file__).parent / "data"
 REPO_CASES = json.loads((DATA / "repo_cases.json").read_text())
@@ -144,7 +147,8 @@ class TestNameToStructure:
         assert naming.name_to_structure("helium").warnings == []
 
     @pytest.mark.parametrize(
-        "name", ["not a chemical", "aspirin", "   ", "甲苯", "\N{TEST TUBE}", "[" * 500, "a\0b"]
+        "name",
+        ["not a chemical", "baking powder", "   ", "甲苯", "\N{TEST TUBE}", "[" * 500, "a\0b"],
     )
     def test_unreadable_names(self, name: str) -> None:
         with pytest.raises(NameNotRecognizedError) as error:
@@ -164,19 +168,87 @@ class TestNameToStructure:
             naming.name_to_structure(name)
 
 
+class TestEverydayNames:
+    """Names that OPSIN does not know, or reads as something else."""
+
+    @pytest.mark.parametrize(
+        ("name", "smiles", "main_name"),
+        [
+            ("aspirin", "CC(=O)Oc1ccccc1C(=O)O", "acetylsalicylic acid"),
+            ("Tylenol", "CC(=O)Nc1ccc(O)cc1", "paracetamol"),
+            ("SILDENAFIL", "CCCc1nn(C)c2c1[nH]c(nc2=O)-c1cc(ccc1OCC)S(=O)(=O)N1CCN(C)CC1", None),
+            ("hydrogen", "[H][H]", "dihydrogen"),
+            ("table salt", "[Na+].[Cl-]", "sodium chloride"),
+            ("THF", "C1CCOC1", "oxolane"),
+        ],
+    )
+    def test_everyday_names(self, name: str, smiles: str, main_name: str | None) -> None:
+        result = naming.name_to_structure(name)
+
+        assert is_same_skeleton(result.smiles, smiles)
+        assert "<svg" in result.svg
+        assert result.warnings == []
+        assert result.source == "synonym"
+        assert result.synonym is not None
+        assert result.synonym.name == (main_name or name.lower())
+        assert result.synonym.url == f"https://www.ebi.ac.uk/chebi/{result.synonym.id}"
+        assert result.synonym.id.startswith("CHEBI:")
+
+    def test_name_that_both_know_is_read_by_opsin(self) -> None:
+        result = naming.name_to_structure("isopropanol")
+        assert result.source == "tool"
+        assert result.synonym is None
+
+    def test_official_name_wins_over_its_parts(self) -> None:
+        """OPSIN reads "methyl" and "dopa", and puts the methyl group on the nitrogen."""
+        result = naming.name_to_structure("methyldopa")
+
+        assert canonical(result.smiles) == canonical("C[C@](N)(Cc1ccc(O)c(O)c1)C(=O)O")
+        assert result.source == "synonym"
+        assert "Read as a systematic name" in result.warnings[0]
+
+    def test_other_name_does_not_win_but_is_mentioned(self) -> None:
+        """ChEBI lists it for phenylhydrazine, which is wrong."""
+        result = naming.name_to_structure("hydrazobenzene")
+
+        assert canonical(result.smiles) == canonical("c1ccccc1NNc1ccccc1")
+        assert result.source == "tool"
+        assert '"phenylhydrazine"' in result.warnings[0]
+
+    def test_mix_of_mirror_images(self) -> None:
+        result = naming.name_to_structure("thalidomide")
+
+        assert "@" not in result.smiles
+        assert len(result.warnings) == 1
+        assert "means a mix of molecules" in result.warnings[0]
+
+    @pytest.mark.parametrize("name", ["EDC", "quinone"])
+    def test_letter_code_and_name_of_a_group(self, name: str) -> None:
+        warnings = naming.name_to_structure(name).warnings
+        assert len(warnings) == 1
+        assert "can also stand for other molecules" in warnings[0]
+
+    def test_name_with_several_meanings(self) -> None:
+        with pytest.raises(AmbiguousNameError) as error:
+            naming.name_to_structure("vitamin D")
+
+        assert 'Enter the one you mean: "vitamin D2" or "calciol".' in error.value.message
+        assert error.value.details == {"meanings": ["vitamin D2", "calciol"]}
+        for meaning in ("vitamin D2", "calciol"):
+            assert naming.name_to_structure(meaning).source == "synonym"
+
+
 class TestAccuracy:
-    """The number we publish, on 3,000 names from PubChem."""
+    """The numbers we publish."""
 
     WORKERS = 3
 
-    def test_pubchem_sample(self) -> None:
-        with gzip.open(DATA / "pubchem4000.tsv.gz", "rt", encoding="utf-8") as file:
-            rows = [row for row in csv.DictReader(file, delimiter="\t") if row["name"]][:3000]
-        assert len(rows) == 3000
+    def count_right(self, rows: list[dict[str, str]], is_right: Callable[[str, str], bool]) -> int:
+        """Convert every name, and compare each result with the expected SMILES."""
 
-        def count_exact(share: list[dict[str, str]]) -> int:
+        def count(share: list[dict[str, str]]) -> int:
             engine = OpsinEngine(timeout=20)
-            exact = 0
+            right = 0
             try:
                 for row in share:
                     name = NameToStructureRequest(name=row["name"]).name
@@ -185,17 +257,37 @@ class TestAccuracy:
                     except ConversionError:
                         continue
                     assert "<svg" in result.svg
-                    exact += canonical(result.smiles) == canonical(row["smiles"])
+                    right += is_right(result.smiles, row["smiles"])
             finally:
                 engine.stop()
-            return exact
+            return right
 
         with ThreadPoolExecutor(self.WORKERS) as pool:
-            shares = [rows[start :: self.WORKERS] for start in range(self.WORKERS)]
-            exact = sum(pool.map(count_exact, shares))
+            return sum(
+                pool.map(count, [rows[start :: self.WORKERS] for start in range(self.WORKERS)])
+            )
+
+    def test_systematic_names(self) -> None:
+        """3,000 names from PubChem. The whole molecule has to be the same."""
+        with gzip.open(DATA / "pubchem4000.tsv.gz", "rt", encoding="utf-8") as file:
+            rows = [row for row in csv.DictReader(file, delimiter="\t") if row["name"]][:3000]
+        assert len(rows) == 3000
+
+        exact = self.count_right(rows, lambda a, b: canonical(a) == canonical(b))
 
         # 2,936 when this was written, with OPSIN 2.10.0
         assert exact >= 0.97 * len(rows), f"Only {exact} of {len(rows)} names were exact"
+
+    def test_everyday_names(self) -> None:
+        """1,128 names from ESOL. The SMILES there lack the stereochemistry, so it is not compared."""
+        with (DATA / "esol.tsv").open(encoding="utf-8") as file:
+            rows = list(csv.DictReader(file, delimiter="\t"))
+        assert len(rows) == 1128
+
+        right = self.count_right(rows, is_same_skeleton)
+
+        # 962 when this was written, with ChEBI 258. Without the table: 624
+        assert right >= 0.84 * len(rows), f"Only {right} of {len(rows)} names were right"
 
 
 class TestSmilesToName:

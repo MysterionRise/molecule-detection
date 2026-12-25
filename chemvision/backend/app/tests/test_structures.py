@@ -13,6 +13,7 @@ from app.services.structures import (
     TooManyAtomsError,
     describe,
     is_chiral,
+    is_same_skeleton,
 )
 
 
@@ -107,3 +108,19 @@ def test_size_limit() -> None:
     assert describe("C" * MAX_ATOMS).svg
     with pytest.raises(TooManyAtomsError):
         describe("C" * (MAX_ATOMS + 1))
+
+
+@pytest.mark.parametrize(
+    ("first", "second", "expected"),
+    [
+        ("CCO", "OCC", True),
+        ("CCO", "COC", False),
+        ("C[C@H](N)C(=O)O", "CC([NH3+])C(=O)[O-]", True),  # charges and stereochemistry
+        ("Oc1ccccn1", "O=c1cccc[nH]1", True),  # a hydrogen that moves around
+        ("CC(=O)O", "CC(=O)[O-].[Na+]", False),
+        ("not smiles", "CCO", False),
+        ("[*]CC[*]", "[*]CCC[*]", False),  # InChI cannot describe either of them
+    ],
+)
+def test_is_same_skeleton(first: str, second: str, expected: bool) -> None:
+    assert is_same_skeleton(first, second) is expected

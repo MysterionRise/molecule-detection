@@ -61,6 +61,21 @@ def describe(smiles: str) -> Structure:
     )
 
 
+def is_same_skeleton(first: str, second: str) -> bool:
+    """Find out if two molecules have the same atoms and bonds.
+
+    Charges, the arrangement in space and the exact place of mobile hydrogen atoms do not count.
+    """
+    if first == second:
+        return True
+    keys = []
+    for smiles in (first, second):
+        molecule = Chem.MolFromSmiles(smiles)
+        key = Chem.MolToInchiKey(molecule) if molecule else ""  # type: ignore[no-untyped-call]
+        keys.append(key.partition("-")[0])
+    return bool(keys[0]) and keys[0] == keys[1]
+
+
 def is_chiral(smiles: str) -> bool:
     """Find out if a molecule, as written, differs from its mirror image."""
     molecule = Chem.MolFromSmiles(smiles)

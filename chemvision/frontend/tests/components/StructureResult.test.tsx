@@ -10,6 +10,7 @@ const ethanol: StructureResponse = {
   svg,
   warnings: [],
   source: 'tool',
+  synonym: null,
 }
 
 describe('StructureResult', () => {
@@ -48,6 +49,38 @@ describe('StructureResult', () => {
     expect(screen.getByText('You entered:', { exact: false })).toHaveTextContent(
       'You entered: ethanol'
     )
+  })
+
+  it('links to the entry that a synonym was matched to', () => {
+    render(
+      <StructureResult
+        result={{
+          ...ethanol,
+          source: 'synonym',
+          synonym: {
+            id: 'CHEBI:16236',
+            name: 'ethanol',
+            url: 'https://www.ebi.ac.uk/chebi/CHEBI:16236',
+          },
+        }}
+        input="grain alcohol"
+      />
+    )
+
+    expect(screen.getByText('Matched as a synonym')).toBeInTheDocument()
+    expect(screen.getByText('You entered:', { exact: false })).toHaveTextContent(
+      'You entered: grain alcohol. ChEBI lists it as a name for ethanol (CHEBI:16236).'
+    )
+    expect(screen.getByRole('link', { name: 'ethanol (CHEBI:16236)' })).toHaveAttribute(
+      'href',
+      'https://www.ebi.ac.uk/chebi/CHEBI:16236'
+    )
+  })
+
+  it('does not mention ChEBI for a name that was read piece by piece', () => {
+    render(<StructureResult result={ethanol} input="ethanol" />)
+    expect(screen.queryByText(/ChEBI/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('link')).not.toBeInTheDocument()
   })
 
   it('leaves the InChIKey out when there is none', () => {

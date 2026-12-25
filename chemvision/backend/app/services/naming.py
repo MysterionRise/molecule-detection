@@ -3,8 +3,9 @@
 import re
 
 from app.core.config import settings
-from app.models.schemas import StructureResponse
+from app.models.schemas import StructureResponse, SynonymMatch
 from app.services.errors import (
+    AmbiguousNameError,
     InvalidStructureError,
     NameNotRecognizedError,
     NotAvailableYetError,
@@ -14,11 +15,15 @@ from app.services.opsin import OpsinEngine
 
 engine = OpsinEngine(timeout=settings.name_timeout_seconds)
 
+_CHEBI_PAGE = "https://www.ebi.ac.uk/chebi/{id}"
+_MAX_MEANINGS = 5
+
 # Only whole group names, such as "chloro". OPSIN also reports stems, such as "meth" for methoxy
 _UNPLACED_GROUP = re.compile(r"Connection of (.+(?:o|y|yl)) to .+")
 
 # "Oxygen" is read as one atom, while most people mean the gas
 _PAIRED_ELEMENTS = {
+    "[H]": "dihydrogen",
     "[N]": "dinitrogen",
     "[O]": "dioxygen",
     "[F]": "difluorine",
@@ -46,12 +51,22 @@ def name_to_structure(name: str, engine: OpsinEngine = engine) -> StructureRespo
     reply = engine.convert(clean_name(name))
     match reply["status"]:
         case "ok":
+            synonym = reply.get("synonym")
             return StructureResponse(
                 smiles=reply["smiles"],
                 inchikey=reply["inchikey"],
                 svg=reply["svg"],
                 warnings=_explain(reply["smiles"], reply["warnings"]),
-                source="tool",
+                source="synonym" if synonym else "tool",
+                synonym=synonym
+                and SynonymMatch(**synonym, url=_CHEBI_PAGE.format(id=synonym["id"])),
+            )
+        case "unclear":
+            meanings = reply["meanings"][:_MAX_MEANINGS]
+            raise AmbiguousNameError(
+                "This name is used for more than one molecule. Enter the one you mean: "
+                f"{_join_quoted(meanings)}.",
+                details={"meanings": meanings},
             )
         case "invalid":
             raise InvalidStructureError()
@@ -59,6 +74,11 @@ def name_to_structure(name: str, engine: OpsinEngine = engine) -> StructureRespo
             raise StructureTooLargeError()
         case _:
             raise NameNotRecognizedError(details={"reason": reply.get("reason")})
+
+
+def _join_quoted(names: list[str]) -> str:
+    quoted = [f'"{name}"' for name in names]
+    return " or ".join(filter(None, [", ".join(quoted[:-1]), quoted[-1]]))
 
 
 def _explain(smiles: str, engine_warnings: list[list[str]]) -> list[str]:
@@ -69,9 +89,24 @@ def _explain(smiles: str, engine_warnings: list[list[str]]) -> list[str]:
 
     explained = []
     if smiles in _PAIRED_ELEMENTS:
+        texts.pop("OTHER_MEANING", None)  # the same thing in other words
         explained.append(
             "This is a single atom. The element normally comes as two atoms bonded together. "
             f'To see that, enter "{_PAIRED_ELEMENTS[smiles]}".'
+        )
+    if texts.pop("OTHER_READING", []):
+        explained.append(
+            "Read as a systematic name, this would be a different molecule. "
+            "We show the one that ChEBI, a chemical database, lists under this name."
+        )
+    if meanings := texts.pop("OTHER_MEANING", []):
+        explained.append(
+            "ChEBI, a chemical database, also uses this name for "
+            f"{_join_quoted(meanings[:_MAX_MEANINGS])}. Check which one you mean."
+        )
+    if texts.pop("LOOSE_NAME", []):
+        explained.append(
+            "This name can also stand for other molecules. Check that this is the one you mean."
         )
     if unclear := texts.pop("APPEARS_AMBIGUOUS", []):
         explained.append(

@@ -23,6 +23,20 @@ export function StructureResult({ result, input }: StructureResultProps) {
     >
       <p className="break-words text-sm text-green-900">
         You entered: <strong>{input}</strong>
+        {result.synonym && (
+          <>
+            {'. ChEBI lists it as a name for '}
+            <a
+              href={result.synonym.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline underline-offset-2"
+            >
+              {result.synonym.name} ({result.synonym.id})
+            </a>
+            .
+          </>
+        )}
       </p>
 
       {result.warnings.length > 0 && (

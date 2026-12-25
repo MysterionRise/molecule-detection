@@ -1,0 +1,54 @@
+name	entries	reason
+hydrogen	18276	the gas, not the atom
+arsenic	27563	the element, not arsane
+thf	26911	not tetrahydrofolic acid
+dmap	182593	the catalyst, not dimethylaminophenol
+hobt	176967	the coupling reagent, not hydroxybenzothiazole
+dipea	193590	not listed
+hunig's base	193590	not listed
+hünig's base	193590	not listed
+tbaf	51990	not listed
+dmf	17741	checked
+dmso	28262	checked
+dcm	15767	checked
+mek	28398	checked
+mtbe	27642	checked
+nmp	7307	checked
+tfa	45892	checked
+edta	4735	checked
+hepes	42334	checked
+sds	8984	checked
+tnt	46053	checked
+rdx	24556	checked
+petn	25879	not phosphoethanolamine
+tcdd	28119	checked
+bpa	33216	checked
+bht	34247	checked
+msg	64220	checked
+gaba	16865	checked
+lsd	6605	checked
+mdma	1391	checked
+dmt	28969	not dimethoxytoluene
+thc	66964	not listed
+cbd	69478	not listed
+ipa	17824	not isophthalic acid
+rubbing alcohol	17824	not listed
+grain alcohol	16236	not listed
+carbon tet	27385	not listed
+c60	33128	not listed
+limestone	3311	listed for calcium oxide
+potash	131526	listed for potassium oxide
+washing soda	29377	not listed
+lye	32145	not listed
+bleach	32146	not listed
+gypsum	32583	not listed
+dry ice	16526	not listed
+oil of vitriol	26836	not listed
+saltpeter	63043	not calcium nitrate
+alum	86465	listed for aluminium sulfate
+aleve	7477	not listed
+vitamin d	28934 28940	two vitamins: D2 and D3
+dbu		listed for diaminobutyric acid, but means a base that ChEBI does not have
+pcb		listed for pentachlorobenzene, but means a family of molecules
+karbutilate		listed with the wrong structure
+difenoxuron		listed with the wrong structure

@@ -54,6 +54,14 @@ class NameToStructureRequest(BaseModel):
     )
 
 
+class SynonymMatch(BaseModel):
+    """The database entry that a name was matched to."""
+
+    id: str = Field(description="Identifier of the entry", examples=["CHEBI:15365"])
+    name: str = Field(description="Main name of the entry", examples=["acetylsalicylic acid"])
+    url: str = Field(description="Web page of the entry")
+
+
 class StructureResponse(BaseModel):
     """Response containing a molecular structure."""
 
@@ -65,8 +73,12 @@ class StructureResponse(BaseModel):
     warnings: list[str] = Field(
         default_factory=list, description="Reasons to check the result with extra care"
     )
-    source: Literal["ml", "tool"] = Field(
-        description="How it was found: a trained model (ml) or a rule-based program (tool)"
+    source: Literal["ml", "tool", "synonym"] = Field(
+        description="How it was found: a trained model (ml), a rule-based program (tool), "
+        "or a list of everyday and trade names (synonym)"
+    )
+    synonym: SynonymMatch | None = Field(
+        default=None, description="The matched entry, if the source is synonym"
     )
 
 

@@ -34,6 +34,7 @@ const ethanol: StructureResponse = {
   svg: '<svg xmlns="http://www.w3.org/2000/svg"/>',
   warnings: [],
   source: 'ml',
+  synonym: null,
 }
 
 describe('ImageToStructureForm', () => {

@@ -51,11 +51,13 @@ export function ResultCard({
   const sourceLabels = {
     ml: 'ML Model',
     tool: 'Chemical Tool',
+    synonym: 'Matched as a synonym',
   }
 
   const sourceColors = {
     ml: 'bg-blue-100 text-blue-800',
     tool: 'bg-green-100 text-green-800',
+    synonym: 'bg-violet-100 text-violet-800',
   }
 
   return (

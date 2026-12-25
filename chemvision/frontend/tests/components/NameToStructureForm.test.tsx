@@ -28,6 +28,7 @@ const isopentane: StructureResponse = {
   svg: '<svg xmlns="http://www.w3.org/2000/svg"/>',
   warnings: [],
   source: 'tool',
+  synonym: null,
 }
 
 describe('NameToStructureForm', () => {
@@ -42,7 +43,7 @@ describe('NameToStructureForm', () => {
 
     expect(screen.getByText('Name to Structure')).toBeInTheDocument()
     expect(screen.getByLabelText(/Chemical Name/i)).toBeInTheDocument()
-    expect(screen.getByPlaceholderText(/e.g., 3,4-dimethylhexane/i)).toBeInTheDocument()
+    expect(screen.getByPlaceholderText(/e.g., aspirin or 3,4-dimethylhexane/i)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Show structure/i })).toBeInTheDocument()
   })
 

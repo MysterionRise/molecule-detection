@@ -10,7 +10,7 @@ def run_worker(setup: str, requests: str) -> subprocess.CompletedProcess[str]:
     script = f"""
 import os, sys, time
 from app.services import opsin_worker as worker
-worker.convert = lambda opsin, name: {{"status": "ok", "name": name}}
+worker.convert = lambda opsin, table, name: {{"status": "ok", "name": name}}
 worker._start_opsin = lambda: None
 {setup}
 worker.main()
@@ -25,7 +25,7 @@ def test_only_replies_reach_stdout() -> None:
         """
 def start():
     os.write(1, b"[warning] from Java while it starts\\n")
-def convert(opsin, name):
+def convert(opsin, table, name):
     os.write(1, b"[warning] from RDKit\\n")
     print("from Python", flush=True)
     return {"status": "ok", "name": name}
@@ -48,7 +48,7 @@ def test_worker_without_a_parent_does_not_run_forever() -> None:
     result = run_worker(
         """
 worker.MAX_SECONDS = 0.3
-worker.convert = lambda opsin, name: time.sleep(60 if name == "slow" else 0) or {"status": "ok"}
+worker.convert = lambda opsin, table, name: time.sleep(60 if name == "slow" else 0) or {"status": "ok"}
 """,
         '{"id": 1, "name": "slow"}\n',
     )
