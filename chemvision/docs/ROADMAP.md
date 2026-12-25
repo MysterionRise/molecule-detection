@@ -24,7 +24,8 @@ three conversions. What 1.0 gives us is a finished, trustworthy app and a base f
 ## What the engines can do
 
 Measured in December 2026 on a 4-core machine without a GPU. An independent second run repeated the PubChem and
-familiar-benchmark results on fresh samples. The ESOL and newer-source figures were measured once, in that second run.
+familiar-benchmark results on fresh samples. The newer-source figures were measured once, in that second run. Our tests
+repeat the ESOL and PubChem figures.
 
 "Exact" includes stereochemistry. "Right atoms and bonds" ignores it.
 
@@ -70,13 +71,14 @@ You can stop after session 2, 4 or 7 and still have something complete. Prototyp
 
 - A table of 360,000 names from ChEBI answers for names that OPSIN does not know. It beat the PyPI package `chemicals` from the trial, above all on drugs: 70% of 2,039 names against 38%. See [ADR 0006](../ADRs/0006-everyday-names.md).
 - These results say "Matched as a synonym" and link to the ChEBI entry.
-- Official drug names win over OPSIN, which reads some of them as other molecules (`methyldopa`). Names with several meanings (`vitamin D`) list them. Short codes come with a warning.
+- If OPSIN and ChEBI give different molecules, a rule decides, and the answer says so. The rule comes from 790 such names that AI judges compared without knowing the source: ChEBI's curated names win (`methyldopa`), and unchecked ones only if OPSIN has doubts.
+- Names with several meanings (`vitamin D`) list them. Short codes come with a warning.
 - The error for an unknown name now says that our list may be incomplete.
 - Playwright tests the name tab in CI, on a desktop and a phone screen.
 
-**Result:** 962 of the 1,128 ESOL names (85.3%) give the right atoms and bonds. The test fails below 84%. The PubChem result did not change.
+**Result:** 961 of the 1,128 ESOL names (85.2%) give the right atoms and bonds. The test fails below 84%. The PubChem result did not change.
 
-**Left over:** metal complexes such as cisplatin are missing, and a typing mistake gives no result ("Did you mean...?" would help).
+**Left over:** a chemist has not checked the 115 names that we decided by hand. 842 structures are missing, such as cisplatin. A typing mistake gives no result ("Did you mean...?" would help).
 
 ### 4. Structure to name
 
@@ -132,7 +134,8 @@ Choose one, or stop. Both reuse the interface and the test cases.
 | Comparison with commercial tools | Needs paid licences |
 
 If the app is ever hosted publicly, first deal with these: a rate limit on every route, upload limits at the proxy,
-a configurable API address, security headers, and less user input in the logs.
+a configurable API address, security headers, less user input in the logs, and a credit on the page for ChEBI, with its
+address, version and licence.
 
 ## Needs the owner
 

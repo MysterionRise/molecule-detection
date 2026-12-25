@@ -13,5 +13,5 @@ people type.
 
 ESOL was published by J. S. Delaney (2004, [doi:10.1021/ci034243x](https://doi.org/10.1021/ci034243x)). Our copy is the
 `Compound ID` and `smiles` columns of `delaney-processed.csv` from [DeepChem](https://github.com/deepchem/deepchem) (MIT
-licence, Copyright 2017 PandeLab). It has typing mistakes in the names, and at least 15 SMILES that do not fit their name.
+licence, see [`esol.LICENSE`](esol.LICENSE)). It has typing mistakes in the names, and at least 15 SMILES that do not fit their name.
 We left them as they are.

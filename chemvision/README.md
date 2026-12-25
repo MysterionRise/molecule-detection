@@ -68,14 +68,14 @@ curl -X POST http://localhost:8000/api/name-to-structure \
 # {"smiles": "CCC(C)C", "inchikey": "QWTDNUCVQCZILF-UHFFFAOYSA-N", "svg": "<?xml ...", "warnings": [], "source": "tool", "synonym": null}
 ```
 
-`source` is `synonym` if the name was found in the table of everyday names. `synonym` then has the `id`, `name` and `url` of the ChEBI entry.
+`source` is `synonym` if the answer comes from the table of everyday names. `synonym` then has the `id`, `name` and `url` of the ChEBI entry.
 
 If a name has no result, the response is a 422 with one of these codes in `detail.error_code`:
 
 | Code | Meaning |
 |---|---|
 | `NAME_NOT_RECOGNIZED` | The name could not be read, and is not in the table of everyday names |
-| `NAME_AMBIGUOUS` | The name is used for several molecules. The message lists them |
+| `NAME_AMBIGUOUS` | The name is used for several molecules. The message lists up to five of them |
 | `INVALID_STRUCTURE` | The name was read, but the result is not a valid molecule |
 | `STRUCTURE_TOO_LARGE` | The molecule has more than 500 atoms, not counting most hydrogen atoms |
 | `NAME_TOO_COMPLEX` | Reading took longer than 2 seconds |
@@ -170,5 +170,5 @@ MIT License - see [LICENSE](./LICENSE). The [table of everyday names](backend/ap
 ## Acknowledgments
 
 - [OPSIN](https://github.com/dan2097/opsin) and [RDKit](https://www.rdkit.org/) do the chemistry
-- The everyday names come from [ChEBI](https://www.ebi.ac.uk/chebi/), release 258
+- The everyday names come from [ChEBI](https://www.ebi.ac.uk/chebi/)
 - The test names come from [PubChem](https://pubchem.ncbi.nlm.nih.gov/) and, through [DeepChem](https://github.com/deepchem/deepchem), from the ESOL solubility set

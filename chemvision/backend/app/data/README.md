@@ -13,23 +13,24 @@ The MIT licence of this repository does not cover it.
 
 We changed the data:
 
-- Left out: names of more than 60 characters, families of molecules, polymers, molecules of more than 500 atoms, and the 842 structures that RDKit reads differently from ChEBI. Most of those contain a metal, such as cisplatin.
+- Left out: names of more than 60 characters, families of molecules, polymers, molecules of more than 500 atoms, and the 842 structures that RDKit reads differently from ChEBI. About a third of those contain a metal, such as cisplatin. In about half, the arrangement in space differs.
 - Rewrote the structures as RDKit's canonical SMILES. For 313 mixes of mirror images that ChEBI describes only by their two halves, we made one.
 - Wrote the names in lower case, without markup, with Greek letters spelled out.
 - Where one name belonged to several molecules, chose one by the rules in `scripts/build_synonyms.py`, or kept them all as "unclear".
-- Corrected about 50 names by hand. They are in `scripts/preferred_names.tsv`, with the reason.
+- Decided about 115 names one by one: added some that ChEBI lacks, chose between meanings, and took out mistakes. An AI assistant did this, and no chemist has checked it. The names are in `scripts/preferred_names.tsv`, with the reason.
 
 ## Columns
 
 | Column | What it holds |
 |---|---|
-| 1 | ChEBI identifier. Several, separated by `; `, if the names in this line are unclear |
-| 2 | Main name of each entry |
-| 3 | SMILES. Empty if the names are unclear |
-| 4 | `racemate` for an equal mix of mirror images, `unclear`, or empty |
-| 5 | Official names: the main name, international drug names (INN) and names checked by hand |
-| 6 | Other names |
-| 7 | Other names that can easily mean something else: short codes in capitals, and names of a family of molecules |
+| 1 | ChEBI identifier. Several, separated by `; `, if the names in this line stand for several molecules |
+| 2 | Main name of each entry, or the name in the column `shown_as` of `preferred_names.tsv` |
+| 3 | SMILES of each entry |
+| 4 | `racemate` for an equal mix of mirror images, or empty |
+| 5 | Names that we decided one by one |
+| 6 | Curated names: all names of an entry that ChEBI's own curators checked, drug names (INN), and main names from ChEMBL |
+| 7 | Unchecked names: all others |
+| 8 | Names that can easily mean something else: short codes in capitals, symbols of elements, and names of a family of molecules |
 
 Names stand between `|` characters, so that a search for `|aspirin|` finds only the whole name.
 
@@ -45,4 +46,8 @@ done
 uv run python scripts/build_synonyms.py /tmp/chebi
 ```
 
-It takes about two minutes on four cores. The same files always give the same table.
+It takes about two minutes on four cores. The same files always give the same content. To compare two builds, unpack them
+first: the compressed files can differ between versions of Python.
+
+In `preferred_names.tsv`, `entries` holds the ChEBI numbers that a name stands for. If it is empty, the table does not
+answer. `shown_as` gives them other names in the message "Do you mean ...?".

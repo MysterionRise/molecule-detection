@@ -44,7 +44,7 @@ make clean    # Clean up containers and artifacts
 make install  # Install the locked dependencies locally (uv + pnpm)
 ```
 
-Run `./ci-check.sh` before pushing to run the CI checks locally; it works from any folder and skips the image builds, with a message, if Docker is not running. `./run-tests.sh` does the same without Docker, and stops at the first failure.
+Run `./ci-check.sh` before pushing to run the CI checks locally; it works from any folder and skips the image builds, with a message, if Docker is not running. `./run-tests.sh` does the same without Docker and the browser tests, and stops at the first failure.
 
 ### Running Tests Individually
 
