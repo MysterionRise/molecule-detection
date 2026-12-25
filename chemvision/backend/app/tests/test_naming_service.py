@@ -8,7 +8,9 @@ import gzip
 import json
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import asdict
 from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
 from rdkit import Chem
@@ -24,7 +26,7 @@ from app.services.errors import (
     StructureTooLargeError,
 )
 from app.services.opsin import OpsinEngine
-from app.services.structures import is_same_skeleton
+from app.services.structures import describe, is_same_skeleton
 
 DATA = Path(__file__).parent / "data"
 REPO_CASES = json.loads((DATA / "repo_cases.json").read_text())
@@ -179,6 +181,7 @@ class TestEverydayNames:
             ("SILDENAFIL", "CCCc1nn(C)c2c1[nH]c(nc2=O)-c1cc(ccc1OCC)S(=O)(=O)N1CCN(C)CC1", None),
             ("hydrogen", "[H][H]", "dihydrogen"),
             ("table salt", "[Na+].[Cl-]", "sodium chloride"),
+            ("NAC", "CC(=O)NC(CS)C(=O)O", "N-acetyl-L-cysteine"),
             ("THF", "C1CCOC1", "oxolane"),
         ],
     )
@@ -199,21 +202,58 @@ class TestEverydayNames:
         assert result.source == "tool"
         assert result.synonym is None
 
-    def test_official_name_wins_over_its_parts(self) -> None:
-        """OPSIN reads "methyl" and "dopa", and puts the methyl group on the nitrogen."""
-        result = naming.name_to_structure("methyldopa")
+    @pytest.mark.parametrize(
+        ("name", "smiles"),
+        [
+            # OPSIN reads "methyl" and "dopa", and puts the methyl group on the nitrogen
+            ("methyldopa", "C[C@](N)(Cc1ccc(O)c(O)c1)C(=O)O"),
+            ("nitroglycerine", "O=[N+]([O-])OCC(CO[N+](=O)[O-])O[N+](=O)[O-]"),
+            ("phenoxyethanol", "OCCOc1ccccc1"),  # not 1-phenoxyethanol
+            ("Azeton", "CC(C)=O"),  # German for acetone
+        ],
+    )
+    def test_curated_name_wins_over_its_parts(self, name: str, smiles: str) -> None:
+        result = naming.name_to_structure(name)
 
-        assert canonical(result.smiles) == canonical("C[C@](N)(Cc1ccc(O)c(O)c1)C(=O)O")
+        assert canonical(result.smiles) == canonical(smiles)
         assert result.source == "synonym"
         assert "Read as a systematic name" in result.warnings[0]
 
-    def test_other_name_does_not_win_but_is_mentioned(self) -> None:
-        """ChEBI lists it for phenylhydrazine, which is wrong."""
-        result = naming.name_to_structure("hydrazobenzene")
+    def test_unchecked_name_does_not_win_but_is_mentioned(self) -> None:
+        """ChEBI has an entry of this name with a steroid in it, which nobody checked."""
+        result = naming.name_to_structure("4-nitrobenzylamine")
 
-        assert canonical(result.smiles) == canonical("c1ccccc1NNc1ccccc1")
+        assert canonical(result.smiles) == canonical("NCc1ccc([N+](=O)[O-])cc1")
         assert result.source == "tool"
-        assert '"phenylhydrazine"' in result.warnings[0]
+        assert "uses this name for another molecule: CHEBI:184009." in result.warnings[0]
+
+    @pytest.mark.parametrize(
+        ("name", "smiles"),
+        [
+            ("hydrazobenzene", "c1ccccc1NNc1ccccc1"),  # ChEBI: phenylhydrazine
+            ("aluminum chloride", "Cl[Al](Cl)Cl"),  # ChEBI: with water
+            ("zinc oxide", "[O-2].[Zn+2]"),  # ChEBI: drawn with a bond
+        ],
+    )
+    def test_no_warning_without_a_real_difference(self, name: str, smiles: str) -> None:
+        result = naming.name_to_structure(name)
+        assert canonical(result.smiles) == canonical(smiles)
+        assert result.source == "tool"
+        assert result.warnings == []
+
+    def test_sign_that_only_the_table_knows(self) -> None:
+        """OPSIN ignores (+) and (-)."""
+        smiles = {
+            sign: naming.name_to_structure(f"({sign})-limonene").smiles for sign in ("+", "-")
+        }
+        assert canonical(smiles["+"]) == canonical("CC1=CC[C@H](C(C)=C)CC1")
+        assert canonical(smiles["-"]) == canonical("CC1=CC[C@@H](C(C)=C)CC1")
+
+    def test_symbol_of_an_element(self) -> None:
+        """Fe is also a short name for Phe-Glu."""
+        result = naming.name_to_structure("Fe")
+        assert result.smiles == "[Fe]"
+        assert "can also stand for other molecules" in result.warnings[0]
 
     def test_mix_of_mirror_images(self) -> None:
         result = naming.name_to_structure("thalidomide")
@@ -232,10 +272,33 @@ class TestEverydayNames:
         with pytest.raises(AmbiguousNameError) as error:
             naming.name_to_structure("vitamin D")
 
-        assert 'Enter the one you mean: "vitamin D2" or "calciol".' in error.value.message
-        assert error.value.details == {"meanings": ["vitamin D2", "calciol"]}
-        for meaning in ("vitamin D2", "calciol"):
+        assert error.value.message.endswith('Do you mean "vitamin D2" or "vitamin D3"?')
+        assert error.value.details == {"meanings": ["vitamin D2", "vitamin D3"]}
+        for meaning in ("vitamin D2", "vitamin D3"):
             assert naming.name_to_structure(meaning).source == "synonym"
+
+    @pytest.mark.parametrize(
+        ("meanings", "message"),
+        [
+            (["a", "The Name", "a", "b"], 'Do you mean "a" or "b"?'),
+            (["the name", "THE NAME"], "Enter a systematic (IUPAC) name."),
+            (list("abcdef"), 'for 6 molecules, such as "a", "b", "c", "d" and "e".'),
+        ],
+    )
+    def test_suggested_meanings(self, meanings: list[str], message: str) -> None:
+        engine = Mock(convert=lambda _name: {"status": "unclear", "meanings": meanings})
+        with pytest.raises(AmbiguousNameError) as error:
+            naming.name_to_structure("the name", engine)
+        assert error.value.message.endswith(message)
+
+    def test_many_other_meanings(self) -> None:
+        reply = {**asdict(describe("CCO")), "status": "ok"}
+        warnings = [["OTHER_MEANING", f'"{letter}" (CHEBI:1)'] for letter in "abcdef"]
+        engine = Mock(convert=lambda _name: {**reply, "warnings": warnings})
+        warning = naming.name_to_structure("the name", engine).warnings[0]
+        assert "for 6 other molecules, such as" in warning
+        assert "CHEBI:1), " in warning
+        assert '"f"' not in warning
 
 
 class TestAccuracy:
@@ -286,7 +349,7 @@ class TestAccuracy:
 
         right = self.count_right(rows, is_same_skeleton)
 
-        # 962 when this was written, with ChEBI 258. Without the table: 624
+        # 961 when this was written, with ChEBI 258. Without the table: 624
         assert right >= 0.84 * len(rows), f"Only {right} of {len(rows)} names were right"
 
 

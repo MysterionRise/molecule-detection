@@ -7,10 +7,15 @@ parts of a name get lost, and the result looks the same as for a name without th
 import re
 from collections.abc import Callable
 
-from app.services.structures import is_chiral
+from app.services.structures import count_centers, is_chiral
 
 _CIS_TRANS = re.compile(r"\b(?:cis|trans)(?:,(?:cis|trans))*-", re.IGNORECASE)
 _RACEMIC_SIGN = re.compile(r"\(\+/?-\)")
+_RACEMIC_WORD = re.compile(r"\b(?:rac|DL|dl)-")
+# How ChEBI writes it. "(R,S)" is not here: in "(R,S)-darolutamide" it means one molecule
+_RACEMIC = re.compile(r"±|\(\+/?-\)|\bdl-|\brac-|\bracemic\b|\(rs\)-|, dl$", re.IGNORECASE)
+_SIGN = re.compile(r"\([+-]\)")
+_LETTERS = re.compile(r"\([\d,]*[RS](?:,[\d,]*[RS])*\)-|\b[DL](?:-(?!\d\d)|\()")
 
 
 def find_unshown_stereo(
@@ -39,7 +44,7 @@ def find_unshown_stereo(
         racemic = (
             any(flag.startswith("&") for flag in flags)
             or any(_RACEMIC_SIGN.search(message) for message in ignored)
-            or re.search(r"\b(?:rac|DL|dl)-", name) is not None
+            or _RACEMIC_WORD.search(name) is not None
         )
     if racemic:
         found.append(["RACEMIC", ""])
@@ -63,6 +68,23 @@ def find_unshown_stereo(
         elif not message.startswith("More than one undefined"):
             found.append(["UNKNOWN", message])
     return found
+
+
+def find_unshown_stereo_in_synonym(name: str, smiles: str) -> list[list[str]]:
+    """Do the same for a name that was looked up, so that OPSIN has not taken it apart."""
+    if _RACEMIC.search(name):
+        return [["RACEMIC", ""]]
+    if count_centers(smiles) == 0:
+        if sign := _SIGN.search(name):
+            return [["OPTICAL_ROTATION", sign[0]]]
+        if _LETTERS.match(name):
+            return [["UNSHOWN", ""]]
+    return []
+
+
+def depends_on_sign(name: str, ignored_signs: list[str]) -> bool:
+    """Find out if only (+) or (-) says which mirror image the name means. OPSIN ignores these."""
+    return any(_SIGN.search(sign) for sign in ignored_signs) and not _LETTERS.search(name)
 
 
 def _is_only_cis_trans(name: str, smiles: str, parse: Callable[[str], str | None]) -> bool:

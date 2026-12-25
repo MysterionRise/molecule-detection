@@ -69,7 +69,7 @@ describe('StructureResult', () => {
 
     expect(screen.getByText('Matched as a synonym')).toBeInTheDocument()
     expect(screen.getByText('You entered:', { exact: false })).toHaveTextContent(
-      'You entered: grain alcohol. ChEBI lists it as a name for ethanol (CHEBI:16236).'
+      'You entered: grain alcohol. In the ChEBI database, this is ethanol (CHEBI:16236).'
     )
     expect(screen.getByRole('link', { name: 'ethanol (CHEBI:16236)' })).toHaveAttribute(
       'href',

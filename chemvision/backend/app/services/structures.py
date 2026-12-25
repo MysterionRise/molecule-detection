@@ -4,13 +4,15 @@ Call this from a worker process only. RDKit needs minutes to draw a molecule of 
 and it holds Python's global lock while it works.
 """
 
+import re
 from dataclasses import dataclass
 
 from rdkit import Chem, RDLogger
 from rdkit.Chem import rdCIPLabeler
 from rdkit.Chem.Draw import rdMolDraw2D
 
-# Drawing takes 0.3 s at 500 atoms, 3 s at 1,000 and 23 s at 2,000
+# Drawing usually takes 0.3 s at 500 atoms, 3 s at 1,000 and 23 s at 2,000. Some strands of DNA and
+# RNA take 2 to 4 s at 450 atoms, which is over the time limit
 MAX_ATOMS = 500
 DRAWING_WIDTH = 480
 DRAWING_HEIGHT = 320
@@ -24,6 +26,9 @@ ATOM_COLORS = {
     16: (0.5, 0.42, 0.0),
     17: (0.0, 0.5, 0.0),
 }
+
+# Hydrogen, the noble gases, and what is right of the line from boron to astatine
+_NON_METALS = {1, 2, *range(5, 11), *range(14, 19), *range(32, 37), *range(52, 55), 85, 86}
 
 RDLogger.DisableLog("rdApp.*")  # type: ignore[attr-defined]
 
@@ -74,6 +79,55 @@ def is_same_skeleton(first: str, second: str) -> bool:
         key = Chem.MolToInchiKey(molecule) if molecule else ""  # type: ignore[no-untyped-call]
         keys.append(key.partition("-")[0])
     return bool(keys[0]) and keys[0] == keys[1]
+
+
+def is_same_substance(first: str, second: str) -> bool:
+    """Find out if two SMILES describe the same skeleton, or the same salt or metal compound.
+
+    One source draws zinc oxide with a bond, another with ions. So if there is a metal, its bonds do
+    not count, but the pieces around it have to be the same. The water in a solid does not count.
+    """
+    first, second = _without_water(first), _without_water(second)
+    if is_same_skeleton(first, second):
+        return True
+    pieces = _pieces_around_metals(first)
+    return pieces is not None and pieces == _pieces_around_metals(second)
+
+
+def _without_water(smiles: str) -> str:
+    return ".".join(piece for piece in smiles.split(".") if piece != "O") or smiles
+
+
+def _pieces_around_metals(smiles: str) -> list[str] | None:
+    """Take a molecule apart at its metal atoms. None if it has no metal.
+
+    Charges, the kinds of bonds, and hydrogen atoms that are not on carbon are left out.
+    """
+    molecule = Chem.MolFromSmiles(smiles)
+    if molecule is None or not any(_is_metal(atom) for atom in molecule.GetAtoms()):
+        return None
+
+    pieces = Chem.RWMol()
+    for atom in molecule.GetAtoms():
+        piece = Chem.Atom(atom.GetAtomicNum())
+        piece.SetIsotope(atom.GetIsotope())
+        piece.SetNoImplicit(True)
+        if atom.GetAtomicNum() == 6:
+            piece.SetNumExplicitHs(atom.GetTotalNumHs())
+        pieces.AddAtom(piece)
+    for bond in molecule.GetBonds():
+        if not (_is_metal(bond.GetBeginAtom()) or _is_metal(bond.GetEndAtom())):
+            pieces.AddBond(bond.GetBeginAtomIdx(), bond.GetEndAtomIdx(), Chem.BondType.SINGLE)
+    return sorted(Chem.MolToSmiles(pieces).split("."))
+
+
+def _is_metal(atom: Chem.Atom) -> bool:
+    return atom.GetAtomicNum() not in _NON_METALS
+
+
+def count_centers(smiles: str) -> int:
+    """Count the atoms whose arrangement in space the SMILES describes."""
+    return len(re.findall("@+", smiles))
 
 
 def is_chiral(smiles: str) -> bool:

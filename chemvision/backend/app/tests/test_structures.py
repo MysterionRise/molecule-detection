@@ -11,9 +11,11 @@ from app.services.structures import (
     MAX_ATOMS,
     InvalidMoleculeError,
     TooManyAtomsError,
+    count_centers,
     describe,
     is_chiral,
     is_same_skeleton,
+    is_same_substance,
 )
 
 
@@ -124,3 +126,32 @@ def test_size_limit() -> None:
 )
 def test_is_same_skeleton(first: str, second: str, expected: bool) -> None:
     assert is_same_skeleton(first, second) is expected
+
+
+@pytest.mark.parametrize(
+    ("first", "second", "expected"),
+    [
+        ("O=[Zn]", "[O-2].[Zn+2]", True),
+        ("O=[Fe]O[Fe]=O", "[Fe+3].[Fe+3].[O-2].[O-2].[O-2]", True),
+        ("O=[Fe]", "[Fe+3].[Fe+3].[O-2].[O-2].[O-2]", False),
+        ("c1cc[cH-]c1.c1cc[cH-]c1.[Fe+2]", "[CH-]1C=CC=C1.[CH-]1C=CC=C1.[Fe+2]", True),
+        ("O=C([O-])c1ccc(N)cc1.[K+]", "O=C([O-])c1ccccc1N.[K+]", False),  # 4-amino and 2-amino
+        ("C=CC(=O)[O-].[Na+]", "CCC(=O)[O-].[Na+]", False),  # acrylate and propionate
+        ("Cl[Al](Cl)Cl", "O.O.O.O.O.O.[Al+3].[Cl-].[Cl-].[Cl-]", True),
+        ("OCC.O", "CCO", True),
+        ("O", "O", True),
+        ("O", "CCO.O", False),
+        ("CCO", "COC", False),
+        ("[Na+].[Cl-]", "CCO", False),
+        ("not smiles", "[Na+].[Cl-]", False),
+    ],
+)
+def test_is_same_substance(first: str, second: str, expected: bool) -> None:
+    assert is_same_substance(first, second) is expected
+
+
+@pytest.mark.parametrize(
+    ("smiles", "count"), [("CCO", 0), ("C[C@H](N)O", 1), ("C[C@@H](O)[C@H](N)O", 2)]
+)
+def test_count_centers(smiles: str, count: int) -> None:
+    assert count_centers(smiles) == count

@@ -1,54 +1,117 @@
-name	entries	reason
-hydrogen	18276	the gas, not the atom
-arsenic	27563	the element, not arsane
-thf	26911	not tetrahydrofolic acid
-dmap	182593	the catalyst, not dimethylaminophenol
-hobt	176967	the coupling reagent, not hydroxybenzothiazole
-dipea	193590	not listed
-hunig's base	193590	not listed
-hünig's base	193590	not listed
-tbaf	51990	not listed
-dmf	17741	checked
-dmso	28262	checked
-dcm	15767	checked
-mek	28398	checked
-mtbe	27642	checked
-nmp	7307	checked
-tfa	45892	checked
-edta	4735	checked
-hepes	42334	checked
-sds	8984	checked
-tnt	46053	checked
-rdx	24556	checked
-petn	25879	not phosphoethanolamine
-tcdd	28119	checked
-bpa	33216	checked
-bht	34247	checked
-msg	64220	checked
-gaba	16865	checked
-lsd	6605	checked
-mdma	1391	checked
-dmt	28969	not dimethoxytoluene
-thc	66964	not listed
-cbd	69478	not listed
-ipa	17824	not isophthalic acid
-rubbing alcohol	17824	not listed
-grain alcohol	16236	not listed
-carbon tet	27385	not listed
-c60	33128	not listed
-limestone	3311	listed for calcium oxide
-potash	131526	listed for potassium oxide
-washing soda	29377	not listed
-lye	32145	not listed
-bleach	32146	not listed
-gypsum	32583	not listed
-dry ice	16526	not listed
-oil of vitriol	26836	not listed
-saltpeter	63043	not calcium nitrate
-alum	86465	listed for aluminium sulfate
-aleve	7477	not listed
-vitamin d	28934 28940	two vitamins: D2 and D3
-dbu		listed for diaminobutyric acid, but means a base that ChEBI does not have
-pcb		listed for pentachlorobenzene, but means a family of molecules
-karbutilate		listed with the wrong structure
-difenoxuron		listed with the wrong structure
+name	entries	shown_as	reason
+hydrogen	18276		the gas, not the atom
+arsenic	27563		the element, not arsane
+thf	26911		not tetrahydrofolic acid
+dmap	182593		the catalyst, not dimethylaminophenol
+hobt	176967		the coupling reagent, not hydroxybenzothiazole
+dipea	193590		not listed
+hunig's base	193590		not listed
+hünig's base	193590		not listed
+tbaf	51990		not listed
+dmf	17741		checked
+dmso	28262		checked
+dcm	15767		checked
+mek	28398		checked
+mtbe	27642		checked
+nmp	7307		checked
+tfa	45892		checked
+edta	4735		checked
+hepes	42334		checked
+sds	8984		checked
+tnt	46053		checked
+rdx	24556		checked
+petn	25879		not phosphoethanolamine
+tcdd	28119		checked
+bpa	33216		checked
+bht	34247		checked
+msg	64243		the natural mirror image
+gaba	16865		checked
+lsd	6605		checked
+mdma	1391		checked
+dmt	28969		not dimethoxytoluene
+thc	66964		not listed
+cbd	69478		not listed
+ipa	17824		not isophthalic acid
+rubbing alcohol	17824		not listed
+grain alcohol	16236		not listed
+carbon tet	27385		not listed
+c60	33128		not listed
+limestone	3311		listed for calcium oxide
+potash	131526		listed for potassium oxide
+washing soda	29377		not listed
+lye	32145		not listed
+bleach	32146		not listed
+gypsum	32583		not listed
+dry ice	16526		not listed
+oil of vitriol	26836		not listed
+saltpeter	63043		not calcium nitrate
+alum	86465		listed for aluminium sulfate
+aleve	7477		not listed
+vitamin d	28934 28940	vitamin D2; vitamin D3	two vitamins: D2 and D3
+dbu			listed for diaminobutyric acid, but means a base that ChEBI does not have
+pcb			listed for pentachlorobenzene, but means a family of molecules
+karbutilate			listed with the wrong structure
+difenoxuron			listed with the wrong structure
+nac	28939		not a less known compound with this code
+tco	73156		not a less known compound with this code
+baa	47264		not a less known compound with this code
+dg	17172		not a less known compound with this code
+teta	61030 39501		two compounds
+co	17245 27638		carbon monoxide or cobalt
+hf	29228 33343		hydrogen fluoride or hafnium
+no	16480		not nobelium
+lime	31344		not methyllithium
+deuterium	29294		the gas, not the atom
+tritium	29298		the gas, not the atom
+penicillamine	7959		the drug is the D form
+pénicillamine	7959		the drug is the D form
+d-pantothenic acid	46905		OPSIN draws the mirror image
+d-(+)-pantothenic acid	46905		OPSIN draws the mirror image
+d-panthenol	27373		OPSIN draws the mirror image
+d-pantothenol	27373		OPSIN draws the mirror image
+d(+)-panthenol	27373		OPSIN draws the mirror image
+calcium d-pantothenate	31345		OPSIN draws the mirror image
+4-hydroxytamoxifen	44616		another entry has the oxygen on the wrong ring
+2-aminopropanol	195477		another entry has 1-aminopropanol
+selagine	78330		another entry has a double bond in the wrong place
+cembrene a	82800		another entry has another molecule
+isodeoxycholic acid	88098		another entry lacks an oxygen
+glutathione sulfonate	195386		another entry has the sulfur on the wrong side
+p-nitrobenzoate	142863		another entry has another molecule
+genisteine	28088		the French name of genistein, not the alkaloid
+arsenic trioxide	30621		another entry has an impossible structure
+silicate	29241		another entry has silicic acid
+potassium phosphate	190301		not the dihydrogen salt
+ex-527			listed with the wrong structure
+hydroxystearate			listed with the wrong structure
+n-formylamphetamine			listed with the wrong structure
+tetradecyl sulfonic acid			listed with the wrong structure
+2-hydroxyethyl sulfonate			listed with the wrong structure
+ammonium persulfate			listed with the wrong structure
+peroxydisulfuric acid, diammonium salt			listed with the wrong structure
+morpholine salicylate			listed with the wrong structure
+4-(diethylamino)but-2-yn-1-ol			listed with the wrong structure
+l-iduronic acid 2-sulfate			listed with the wrong structure
+4-butyl-gamma-butyrolactone			listed with the wrong structure
+1-tetradecanecarboxylic acid			listed for an acid that is one carbon shorter
+dimethylene glycol			listed for butane-2,3-diol
+l-histidinate			listed with two charges
+aminoacrylic acid			listed for the 3-amino acid
+sodium succinate			listed with one sodium
+arginine butyrate			listed with four parts of each
+dntp			listed for parathion, but means the building blocks of DNA
+can			listed for calcium, but means a cerium salt that ChEBI does not have
+tropicamide	9757		OPSIN reads it as an amide of tropic acid
+prenylamine	8397		OPSIN reads it as an amine with a prenyl group
+maleic hydrazide	81771		OPSIN reads it as an open chain
+n-nitrosomethylethylamine	82360		OPSIN puts the nitroso group on the carbon
+nicotinamide n-oxide	89640		OPSIN puts the oxygen on the wrong nitrogen
+3-acetylmorphine	1445		OPSIN puts the acetyl group on the carbon
+6-ethylmorphine	2184		OPSIN puts the ethyl group on the carbon
+benzylformate	3057		OPSIN reads it as phenylacetate
+phenylethylmalonamide	8097		OPSIN reads it with a phenylethyl group
+guaiacol carbonate	135131		OPSIN reads it with only one guaiacol
+diazolidinylurea	136014		OPSIN draws an older structure
+s-propylcysteine	176473		OPSIN takes the S for a mirror image
+n-acetylcysteine amide	231847		OPSIN puts the acetyl group on the wrong nitrogen
+hydrazobenzene			listed for phenylhydrazine

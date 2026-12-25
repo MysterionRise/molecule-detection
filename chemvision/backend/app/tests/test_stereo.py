@@ -2,7 +2,11 @@
 
 import pytest
 
-from app.services.stereo import find_unshown_stereo
+from app.services.stereo import (
+    depends_on_sign,
+    find_unshown_stereo,
+    find_unshown_stereo_in_synonym,
+)
 
 IGNORED = "Optical rotation cannot be used to assign stereochemistry. This term was ignored: "
 SEVERAL = "More than one undefined stereocenter for rac- or rel- mixture"
@@ -65,3 +69,37 @@ def test_cis_and_trans() -> None:
     # The rest of the name already picks a mirror image
     assert kinds("trans-4-hydroxy-L-proline", chiral, rest="OC1C[C@H](NC1)C(=O)O") == []
     assert kinds("trans-something", chiral, rest=None) == []
+
+
+@pytest.mark.parametrize(
+    ("name", "smiles", "expected"),
+    [
+        ("DL-oxitriptan", "NC(C)O", [["RACEMIC", ""]]),
+        ("(\N{PLUS-MINUS SIGN})-taxifolin", "N[C@H](C)O", [["RACEMIC", ""]]),
+        ("racemic camphor", "N[C@H](C)O", [["RACEMIC", ""]]),
+        ("Methionine, DL", "NC(C)O", [["RACEMIC", ""]]),
+        ("(+)-something", "NC(C)O", [["OPTICAL_ROTATION", "(+)"]]),
+        ("(+)-something", "N[C@H](C)O", []),
+        ("(S)-something", "NC(C)O", [["UNSHOWN", ""]]),
+        ("L-something", "NC(C)O", [["UNSHOWN", ""]]),
+        ("(2R,3S)-something", "N[C@H](C)O", []),
+        ("L-778123", "NC(C)O", []),  # a code
+        ("aspirin", "NC(C)O", []),
+    ],
+)
+def test_names_from_the_table(name: str, smiles: str, expected: list[list[str]]) -> None:
+    assert find_unshown_stereo_in_synonym(name, smiles) == expected
+
+
+@pytest.mark.parametrize(
+    ("name", "signs", "expected"),
+    [
+        ("(-)-menthol", ["(-)"], True),
+        ("menthol", [], False),
+        ("(+-)-menthol", ["(+-)"], False),
+        ("(R)-(+)-limonene oxide", ["(+)"], False),
+        ("D-(+)-glucose", ["(+)"], False),
+    ],
+)
+def test_depends_on_sign(name: str, signs: list[str], expected: bool) -> None:
+    assert depends_on_sign(name, signs) is expected

@@ -12,6 +12,7 @@ from app.services.errors import (
     StructureTooLargeError,
 )
 from app.services.opsin import OpsinEngine
+from app.services.synonyms import normalize
 
 engine = OpsinEngine(timeout=settings.name_timeout_seconds)
 
@@ -62,12 +63,7 @@ def name_to_structure(name: str, engine: OpsinEngine = engine) -> StructureRespo
                 and SynonymMatch(**synonym, url=_CHEBI_PAGE.format(id=synonym["id"])),
             )
         case "unclear":
-            meanings = reply["meanings"][:_MAX_MEANINGS]
-            raise AmbiguousNameError(
-                "This name is used for more than one molecule. Enter the one you mean: "
-                f"{_join_quoted(meanings)}.",
-                details={"meanings": meanings},
-            )
+            raise _describe_ambiguity(name, reply["meanings"])
         case "invalid":
             raise InvalidStructureError()
         case "too_large":
@@ -76,9 +72,22 @@ def name_to_structure(name: str, engine: OpsinEngine = engine) -> StructureRespo
             raise NameNotRecognizedError(details={"reason": reply.get("reason")})
 
 
-def _join_quoted(names: list[str]) -> str:
-    quoted = [f'"{name}"' for name in names]
-    return " or ".join(filter(None, [", ".join(quoted[:-1]), quoted[-1]]))
+def _describe_ambiguity(name: str, meanings: list[str]) -> AmbiguousNameError:
+    # Entering the same name again would not help
+    others = [m for m in dict.fromkeys(meanings) if normalize(m) != normalize(name)]
+    if len(others) > _MAX_MEANINGS:
+        listed = _join([f'"{meaning}"' for meaning in others[:_MAX_MEANINGS]], "and")
+        message = f"This name is used for {len(others)} molecules, such as {listed}."
+    elif others:
+        listed = _join([f'"{meaning}"' for meaning in others], "or")
+        message = f"This name is used for more than one molecule. Do you mean {listed}?"
+    else:
+        message = "This name is used for more than one molecule. Enter a systematic (IUPAC) name."
+    return AmbiguousNameError(message, details={"meanings": others})
+
+
+def _join(items: list[str], last_word: str) -> str:
+    return f" {last_word} ".join(filter(None, [", ".join(items[:-1]), items[-1]]))
 
 
 def _explain(smiles: str, engine_warnings: list[list[str]]) -> list[str]:
@@ -94,15 +103,22 @@ def _explain(smiles: str, engine_warnings: list[list[str]]) -> list[str]:
             "This is a single atom. The element normally comes as two atoms bonded together. "
             f'To see that, enter "{_PAIRED_ELEMENTS[smiles]}".'
         )
-    if texts.pop("OTHER_READING", []):
+    if readings := texts.pop("OTHER_READING", []):
         explained.append(
-            "Read as a systematic name, this would be a different molecule. "
-            "We show the one that ChEBI, a chemical database, lists under this name."
+            "This is the molecule that ChEBI, a chemical database, lists under this name. Read as a "
+            f"systematic name, it would be a different one: {readings[0]}"
         )
     if meanings := texts.pop("OTHER_MEANING", []):
+        listed = _join(meanings[:_MAX_MEANINGS], "and")
         explained.append(
             "ChEBI, a chemical database, also uses this name for "
-            f"{_join_quoted(meanings[:_MAX_MEANINGS])}. Check which one you mean."
+            + (
+                f"{len(meanings)} other molecules, such as "
+                if len(meanings) > _MAX_MEANINGS
+                else ""
+            )
+            + (f"another molecule: {listed}." if len(meanings) == 1 else f"{listed}.")
+            + " Check which one you mean."
         )
     if texts.pop("LOOSE_NAME", []):
         explained.append(
@@ -126,6 +142,11 @@ def _explain(smiles: str, engine_warnings: list[list[str]]) -> list[str]:
         explained.append(
             "This name fits molecules that are mirror images, and does not say which one it means. "
             "The drawing, the SMILES and the InChIKey may stand for only one of them."
+        )
+    if texts.pop("UNSHOWN", []):
+        explained.append(
+            "This name says how the atoms are arranged in space. The drawing, the SMILES and the "
+            "InChIKey do not show that: they are the same for its mirror image."
         )
     if texts.pop("AXIAL", []):
         explained.append(

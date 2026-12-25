@@ -11,7 +11,7 @@ import importlib.util
 import json
 import os
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any, TextIO
@@ -19,14 +19,19 @@ from typing import Any, TextIO
 import jdk4py
 import jpype
 
-from app.services.stereo import find_unshown_stereo
+from app.services.stereo import (
+    depends_on_sign,
+    find_unshown_stereo,
+    find_unshown_stereo_in_synonym,
+)
 from app.services.structures import (
     InvalidMoleculeError,
     TooManyAtomsError,
+    count_centers,
     describe,
-    is_same_skeleton,
+    is_same_substance,
 )
-from app.services.synonyms import Synonym, SynonymTable
+from app.services.synonyms import Synonym, SynonymTable, Trust, normalize
 
 # The parent stops slow work much earlier. This is for a worker whose parent was killed meanwhile
 MAX_SECONDS = 60.0
@@ -64,34 +69,65 @@ def _start_opsin() -> Any:
 def convert(opsin: Any, table: SynonymTable, name: str) -> dict[str, Any]:
     """Convert one name. The "status" of the reply says how it went.
 
-    OPSIN reads a name piece by piece; the table knows it as a whole. If both have an answer and
-    they differ, the table is right if this is an official name, such as "methyldopa". For other
-    names, either can be wrong, so the reply is OPSIN's, with a warning.
+    OPSIN reads a name piece by piece, and can take a drug name apart. The table knows whole names,
+    but has mistakes. If they differ, it depends on how far each can be trusted. See ADR 0006.
     """
     reply = read_systematic_name(opsin, name)
     entry = table.find(name)
     if entry is None:
         return reply
-    if reply["status"] != "ok":
-        return use_table(entry, [])
-    if entry.smiles and is_same_skeleton(entry.smiles, reply["smiles"]):
-        return reply
-    if entry.smiles and entry.is_official:
-        return use_table(entry, [["OTHER_READING", ""]])
-    return {**reply, "warnings": reply["warnings"] + [["OTHER_MEANING", n] for n in entry.names]}
+    if entry.trust == Trust.CHECKED or reply["status"] != "ok":
+        return use_table(name, entry)
+
+    details: dict[str, list[str]] = {}
+    for kind, detail in reply["warnings"]:
+        details.setdefault(kind, []).append(detail)
+    first, *others = entry.meanings
+    different = [m for m in entry.meanings if not is_same_substance(m.smiles, reply["smiles"])]
+    if not different:
+        knows_more = (
+            not others
+            and entry.trust == Trust.CURATED
+            and depends_on_sign(name, details.get("OPTICAL_ROTATION", []))
+            and count_centers(first.smiles) >= max(1, count_centers(reply["smiles"]))
+        )
+        return use_table(name, entry) if knows_more else reply
+
+    opsin_has_doubts = "APPEARS_AMBIGUOUS" in details
+    if not others and (entry.trust == Trust.CURATED or opsin_has_doubts):
+        return use_table(name, entry, [["OTHER_READING", reply["smiles"]]])
+    meanings = [
+        # Repeating the name that was entered would not help
+        meaning.id
+        if normalize(meaning.name) == normalize(name)
+        else f'"{meaning.name}" ({meaning.id})'
+        for meaning in different
+    ]
+    warnings = [["OTHER_MEANING", meaning] for meaning in meanings]
+    return {**reply, "warnings": reply["warnings"] + warnings}
 
 
-def use_table(entry: Synonym, warnings: list[list[str]]) -> dict[str, Any]:
+def use_table(name: str, entry: Synonym, warnings: Iterable[list[str]] = ()) -> dict[str, Any]:
     """Reply with what the table says."""
-    if not entry.smiles:
-        return {"status": "unclear", "meanings": entry.names}
-    if entry.is_racemate:
-        warnings = [*warnings, ["RACEMIC", ""]]
-    if entry.is_loose:
-        warnings = [*warnings, ["LOOSE_NAME", ""]]
-    synonym = {"id": entry.ids[0], "name": entry.names[0]}
-    structure = asdict(describe(entry.smiles))
-    return {"status": "ok", "warnings": warnings, "synonym": synonym, **structure}
+    first, *others = entry.meanings
+    if others:
+        return {"status": "unclear", "meanings": [meaning.name for meaning in entry.meanings]}
+    warnings = [
+        *warnings,
+        *([["LOOSE_NAME", ""]] if entry.trust == Trust.LOOSE else []),
+        *(
+            [["RACEMIC", ""]]
+            if entry.is_racemate
+            else find_unshown_stereo_in_synonym(name, first.smiles)
+        ),
+    ]
+    synonym = {"id": first.id, "name": first.name}
+    return {
+        "status": "ok",
+        "warnings": warnings,
+        "synonym": synonym,
+        **asdict(describe(first.smiles)),
+    }
 
 
 def read_systematic_name(opsin: Any, name: str) -> dict[str, Any]:

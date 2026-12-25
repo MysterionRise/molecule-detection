@@ -36,7 +36,7 @@ test('finds an everyday name, and links to where it was found', async ({ page })
 test('lists the meanings of a name that is used for several molecules', async ({ page }) => {
   await convert(page, 'vitamin D')
 
-  await expect(page.getByText(/Enter the one you mean: "vitamin D2" or "calciol"/)).toBeVisible()
+  await expect(page.getByText(/Do you mean "vitamin D2" or "vitamin D3"\?/)).toBeVisible()
   await expect(drawing(page)).toBeHidden()
 })
 
@@ -82,11 +82,9 @@ test('copies the SMILES', async ({ page, context }) => {
 })
 
 test('fits the screen, also with a very long name', async ({ page }) => {
-  const longName = 'methyl'.repeat(60)
-  await convert(page, longName)
-  await expect(page.getByText(/We found no molecule for this name/)).toBeVisible()
-
-  await convert(page, 'pentacontane-1,50-diol')
+  // Without a space or hyphen near the start, where a line could break
+  const positions = Array.from({ length: 26 }, (_, index) => index + 2).join(',')
+  await convert(page, `${positions}-hexacosamethyloctacosane`)
   await expect(drawing(page)).toBeVisible()
 
   const overflow = await page.evaluate(
