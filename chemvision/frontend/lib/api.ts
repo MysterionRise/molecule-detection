@@ -5,7 +5,16 @@
 const REQUEST_TIMEOUT_MS = 30_000
 
 // Types matching backend schemas
-export type ResultSource = 'ml' | 'tool'
+export type ResultSource = 'ml' | 'tool' | 'synonym'
+
+/** The database entry that a name was matched to. */
+export interface SynonymMatch {
+  /** For example "CHEBI:15365". */
+  id: string
+  /** The main name of the entry. */
+  name: string
+  url: string
+}
 
 export interface StructureResponse {
   smiles: string
@@ -16,6 +25,8 @@ export interface StructureResponse {
   /** Reasons to check the result with extra care, in plain words. */
   warnings: string[]
   source: ResultSource
+  /** Null unless the source is "synonym". */
+  synonym: SynonymMatch | null
 }
 
 export interface NameResponse {

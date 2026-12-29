@@ -18,14 +18,23 @@ class ConversionError(Exception):
 
 
 class NameNotRecognizedError(ConversionError):
-    """The engine does not know this name."""
+    """Neither OPSIN nor the synonym table knows this name."""
 
     status_code = 422
     error_code = "NAME_NOT_RECOGNIZED"
     message = (
-        "This name could not be read. Check the spelling. "
-        "Many everyday and trade names are not supported yet."
+        "We found no molecule for this name. It may be a correct name that we do not know: "
+        "our list of everyday and trade names is not complete. "
+        "Try the systematic (IUPAC) name, or another spelling."
     )
+
+
+class AmbiguousNameError(ConversionError):
+    """The table lists this name for several molecules, and OPSIN cannot read it."""
+
+    status_code = 422
+    error_code = "NAME_AMBIGUOUS"
+    message = "This name is used for more than one molecule."
 
 
 class InvalidStructureError(ConversionError):

@@ -80,6 +80,54 @@ jobs:
       - name: Build
         run: pnpm build
 
+  browser:
+    name: Browser Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: chemvision/frontend
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+
+      - name: Install the locked backend dependencies
+        working-directory: chemvision/backend
+        run: |
+          pip install uv==0.11.32
+          uv sync --locked
+
+      - name: Enable Corepack
+        run: corepack enable
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+
+      - name: Install the locked frontend dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Chromium
+        run: pnpm exec playwright install --with-deps --only-shell chromium
+
+      # Starts the backend and the production build of the frontend
+      - name: Run Playwright
+        run: pnpm test:e2e
+
+      - name: Keep the report of a failed run
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: chemvision/frontend/playwright-report
+          retention-days: 7
+
   docker:
     name: Docker Build
     runs-on: ubuntu-latest
@@ -120,6 +168,7 @@ jobs:
           retry='--retry 30 --retry-delay 2 --retry-all-errors --max-time 10'
           curl --fail --silent --show-error $retry http://localhost:8001/health | grep '"status":"ok"'
           curl --fail --silent --show-error $retry http://localhost:8001/api/name-to-structure --json "$NAME" | grep --only-matching "$INCHIKEY"
+          curl --fail --silent --show-error $retry http://localhost:8001/api/name-to-structure --json '{"name": "aspirin"}' | grep --only-matching CHEBI:15365
           curl --fail --silent --show-error $retry http://localhost:3001/ | grep --only-matching --max-count 1 '<title>[^<]*</title>'
           for name in backend frontend; do
             for _ in $(seq 45); do

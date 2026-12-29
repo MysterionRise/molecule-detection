@@ -62,8 +62,7 @@ export function NameToStructureForm() {
         <CardHeader>
           <CardTitle>Name to Structure</CardTitle>
           <CardDescription>
-            Enter a systematic (IUPAC) name to see the molecule. Many everyday and trade names do
-            not work yet.
+            Enter a systematic (IUPAC), everyday or trade name to see the molecule.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -72,7 +71,7 @@ export function NameToStructureForm() {
               <Label htmlFor="name">Chemical Name</Label>
               <Input
                 id="name"
-                placeholder="e.g., 3,4-dimethylhexane"
+                placeholder="e.g., aspirin or 3,4-dimethylhexane"
                 {...register('name')}
                 aria-invalid={errors.name ? 'true' : 'false'}
                 aria-describedby={errors.name ? 'name-error' : undefined}

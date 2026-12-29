@@ -20,6 +20,7 @@ This runs everything below except `make dev`. If Docker is not running, it skips
 - [ ] `pnpm lint`, warnings are ok
 - [ ] `pnpm test:coverage`, with at least 80% coverage
 - [ ] `pnpm build`
+- [ ] `pnpm test:e2e`. The first time, run `pnpm exec playwright install --only-shell chromium`
 
 ## Docker
 

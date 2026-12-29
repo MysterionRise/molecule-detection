@@ -14,9 +14,7 @@ Session 2 built the rest: the worker and its parent are now `backend/app/service
 the samples are in [`backend/app/tests/data`](../../../backend/app/tests/data/README.md). For the 3,000 names, fixing the
 spacing alone moved exact matches from 91.1% to 97.9%. The old `.lower()` cut them from 2,936 to 1,889.
 
-The ESOL names (1,128, columns `Compound ID` and `smiles`) are in
-<https://raw.githubusercontent.com/deepchem/deepchem/master/datasets/delaney-processed.csv>. Check that file's licence
-before copying it into the repo.
+The ESOL names are now in `backend/app/tests/data/esol.tsv`, and session 3 made the table of everyday names from ChEBI.
 
 ## structure_to_name
 

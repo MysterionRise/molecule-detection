@@ -1,10 +1,11 @@
-.PHONY: help dev test fmt lint build clean install
+.PHONY: help dev test test-e2e fmt lint build clean install
 
 help:
 	@echo "ChemVision Development Commands"
 	@echo "================================"
 	@echo "make dev        - Start development environment with Docker Compose"
 	@echo "make test       - Run all tests (backend + frontend)"
+	@echo "make test-e2e   - Test the whole app in a browser"
 	@echo "make fmt        - Format all code"
 	@echo "make lint       - Lint all code"
 	@echo "make build      - Build Docker images"
@@ -19,6 +20,10 @@ test:
 	cd backend && uv run --locked --extra dev pytest
 	@echo "\nRunning frontend tests..."
 	cd frontend && pnpm test:coverage
+
+test-e2e:
+	cd frontend && pnpm exec playwright install --only-shell chromium
+	cd frontend && pnpm test:e2e
 
 fmt:
 	@echo "Formatting backend..."

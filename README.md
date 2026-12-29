@@ -6,9 +6,9 @@ A web app that converts between a picture of a molecule, its structure ([SMILES]
 
 ## Status
 
-An early version. **Name to structure works** for systematic (IUPAC) names, such as the example below, and shows a drawing of every result. Many everyday and trade names are not supported yet. The other two conversions answer "not available yet".
+An early version. **Name to structure works** for systematic (IUPAC) names, such as the example below, and for many everyday and trade names, such as aspirin. It shows a drawing of every result. The other two conversions answer "not available yet".
 
-On 3,000 computer-generated names from PubChem, 97.9% gave exactly the right molecule. 1.6% gave a different one without a warning, so check the drawing.
+On 3,000 computer-generated names from PubChem, 97.9% gave exactly the right molecule. 1.6% gave a different one without a warning, so check the drawing. On 1,128 names that people really use, 85% gave the right atoms and bonds, and most of the rest gave no result.
 
 The [roadmap](chemvision/docs/ROADMAP.md) explains what comes next, and why we plan to use existing open-source engines.
 
@@ -48,4 +48,4 @@ The reverse should work too: give it a structure and get the IUPAC name.
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE), except for the [table of everyday names](chemvision/backend/app/data/README.md), which comes from ChEBI and is under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).

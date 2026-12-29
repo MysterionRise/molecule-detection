@@ -23,6 +23,20 @@ export function StructureResult({ result, input }: StructureResultProps) {
     >
       <p className="break-words text-sm text-green-900">
         You entered: <strong>{input}</strong>
+        {result.synonym && (
+          <>
+            {'. In the ChEBI database, this is '}
+            <a
+              href={result.synonym.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline underline-offset-2"
+            >
+              {result.synonym.name} ({result.synonym.id})
+            </a>
+            .
+          </>
+        )}
       </p>
 
       {result.warnings.length > 0 && (
@@ -31,7 +45,7 @@ export function StructureResult({ result, input }: StructureResultProps) {
           className="flex gap-2 rounded border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900"
         >
           <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-          <div>
+          <div className="min-w-0 space-y-1 break-words">
             {result.warnings.map((warning) => (
               <p key={warning}>{warning}</p>
             ))}

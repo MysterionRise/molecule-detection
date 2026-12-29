@@ -12,6 +12,7 @@ repos:
       - id: end-of-file-fixer
       - id: check-yaml
       - id: check-added-large-files
+        exclude: '^chemvision/backend/app/data/synonyms\.tsv\.gz$'
       - id: check-merge-conflict
       - id: detect-private-key
 

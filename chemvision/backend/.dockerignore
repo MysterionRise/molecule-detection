@@ -12,3 +12,5 @@ htmlcov
 .github
 .venv
 venv
+# The tests do not run in the image
+app/tests
