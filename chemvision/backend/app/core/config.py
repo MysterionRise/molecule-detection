@@ -35,6 +35,13 @@ class Settings(BaseSettings):
         le=60,
         description="How long one name may take to read. Ordinary names take a few milliseconds",
     )
+    naming_timeout_seconds: float = Field(
+        default=5.0,
+        gt=0,
+        le=10,
+        description="How long each of the two naming programs may take for one molecule. "
+        "Most take less than 0.1 s",
+    )
 
 
 settings = Settings()

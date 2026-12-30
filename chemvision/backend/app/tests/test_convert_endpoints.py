@@ -11,6 +11,7 @@ from rdkit import Chem
 
 from app.main import app
 from app.services import naming
+from app.services.engine import Engine
 from app.services.errors import EngineUnavailableError
 
 
@@ -77,7 +78,7 @@ class TestNameToStructure:
 
     def test_broken_engine_returns_503(self, client: TestClient) -> None:
         """Test that a problem on our side is not blamed on the name."""
-        with patch.object(naming.engine, "convert", side_effect=EngineUnavailableError()):
+        with patch.object(naming.reader, "ask", side_effect=EngineUnavailableError()):
             response = client.post("/api/name-to-structure", json={"name": "ethanol"})
 
         assert response.status_code == 503
@@ -121,7 +122,7 @@ class TestNameToStructure:
 
         transport = ASGITransport(app=app)
         async with AsyncClient(transport=transport, base_url="http://test") as client:
-            with patch.object(naming.engine, "convert", side_effect=wait):
+            with patch.object(naming.reader, "ask", side_effect=wait):
                 slow = asyncio.create_task(
                     client.post("/api/name-to-structure", json={"name": "slow"})
                 )
@@ -147,19 +148,48 @@ class TestNameToStructure:
 class TestStructureToName:
     """Tests for structure-to-name endpoint."""
 
-    def test_returns_501_not_implemented(self, client: TestClient) -> None:
-        """Test that structure-to-name returns 501."""
-        response = client.post(
-            "/api/structure-to-name",
-            json={"smiles": "CC(C)CC"},
-        )
+    def test_returns_verified_name_and_drawing(self, client: TestClient) -> None:
+        """Test a normal conversion."""
+        response = client.post("/api/structure-to-name", json={"smiles": "CCC(C)C(C)CC"})
 
-        assert response.status_code == 501
-        data = response.json()
-        assert "detail" in data
-        error = data["detail"]
-        assert error["error_code"] == "NOT_IMPLEMENTED"
-        assert "correlation_id" in error
+        assert response.status_code == 200
+        result = response.json()
+        assert "<svg" in result.pop("svg")
+        assert result == {
+            "name": "3,4-dimethylhexane",
+            "source": "tool",
+            "smiles": "CCC(C)C(C)CC",
+            "inchikey": "RNTWWGNZUXGTAX-UHFFFAOYSA-N",
+        }
+
+    @pytest.mark.parametrize(
+        ("smiles", "error_code"),
+        [
+            ("aspirin", "INVALID_SMILES"),
+            ("   ", "INVALID_SMILES"),
+            ("C" * 501, "STRUCTURE_TOO_LARGE"),
+            ("*CC", "NO_VERIFIED_NAME"),
+        ],
+    )
+    def test_structures_without_a_result_return_422(
+        self, client: TestClient, smiles: str, error_code: str
+    ) -> None:
+        """Test that a problem with the structure is reported as one, with the reason."""
+        response = client.post("/api/structure-to-name", json={"smiles": smiles})
+
+        assert response.status_code == 422
+        error = response.json()["detail"]
+        assert error["error_code"] == error_code
+        assert error["message"]
+
+    @pytest.mark.parametrize("engine", [naming.reader, naming.namer], ids=["reader", "namer"])
+    def test_broken_engine_returns_503(self, client: TestClient, engine: Engine) -> None:
+        """Test that a problem on our side is not blamed on the structure."""
+        with patch.object(engine, "ask", side_effect=EngineUnavailableError()):
+            response = client.post("/api/structure-to-name", json={"smiles": "CCO"})
+
+        assert response.status_code == 503
+        assert response.json()["detail"]["error_code"] == "ENGINE_UNAVAILABLE"
 
     def test_validation_empty_smiles(self, client: TestClient) -> None:
         """Test that empty SMILES fails validation."""

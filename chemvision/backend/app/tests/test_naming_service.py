@@ -17,15 +17,14 @@ from rdkit import Chem
 
 from app.models.schemas import NameToStructureRequest
 from app.services import naming
+from app.services.engine import Engine
 from app.services.errors import (
     AmbiguousNameError,
     ConversionError,
     InvalidStructureError,
     NameNotRecognizedError,
-    NotAvailableYetError,
     StructureTooLargeError,
 )
-from app.services.opsin import OpsinEngine
 from app.services.structures import describe, is_same_skeleton
 
 DATA = Path(__file__).parent / "data"
@@ -323,16 +322,16 @@ class TestEverydayNames:
         ],
     )
     def test_suggested_meanings(self, meanings: list[str], message: str) -> None:
-        engine = Mock(convert=lambda _name: {"status": "unclear", "meanings": meanings})
+        reader = Mock(ask=lambda name: {"status": "unclear", "meanings": meanings})
         with pytest.raises(AmbiguousNameError) as error:
-            naming.name_to_structure("the name", engine)
+            naming.name_to_structure("the name", reader)
         assert error.value.message.endswith(message)
 
     def test_many_other_meanings(self) -> None:
         reply = {**asdict(describe("CCO")), "status": "ok"}
         warnings = [["OTHER_MEANING", f'"{letter}" (CHEBI:1)'] for letter in "abcdef"]
-        engine = Mock(convert=lambda _name: {**reply, "warnings": warnings})
-        warning = naming.name_to_structure("the name", engine).warnings[0]
+        reader = Mock(ask=lambda name: {**reply, "warnings": warnings})
+        warning = naming.name_to_structure("the name", reader).warnings[0]
         assert "for 6 other molecules, such as" in warning
         assert "CHEBI:1), " in warning
         assert '"f"' not in warning
@@ -347,7 +346,7 @@ class TestAccuracy:
         """Convert every name, and compare each result with the expected SMILES."""
 
         def count(share: list[dict[str, str]]) -> int:
-            engine = OpsinEngine(timeout=20)
+            engine = Engine("opsin_worker", timeout=20)
             right = 0
             try:
                 for row in share:
@@ -388,11 +387,3 @@ class TestAccuracy:
 
         # 963 when this was written, with ChEBI 258. Without the table: 624
         assert right >= 0.84 * len(rows), f"Only {right} of {len(rows)} names were right"
-
-
-class TestSmilesToName:
-    """Tests for smiles_to_name."""
-
-    def test_not_available_yet(self) -> None:
-        with pytest.raises(NotAvailableYetError):
-            naming.smiles_to_name("CC(C)CC")

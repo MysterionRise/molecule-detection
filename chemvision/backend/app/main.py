@@ -50,9 +50,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     """Application lifespan handler."""
     logger.info("application_startup", version="0.1.0", environment=settings.environment)
     # Starting takes a second or more, so do it before the first request, without delaying /health
-    threading.Thread(target=naming.engine.warm_up, daemon=True).start()
+    for engine in (naming.reader, naming.namer):
+        threading.Thread(target=engine.warm_up, daemon=True).start()
     yield
-    await run_in_threadpool(naming.engine.stop)
+    for engine in (naming.reader, naming.namer):
+        await run_in_threadpool(engine.stop)
     logger.info("application_shutdown")
 
 

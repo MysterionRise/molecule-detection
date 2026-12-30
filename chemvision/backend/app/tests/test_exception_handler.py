@@ -143,7 +143,9 @@ class TestEndpointExceptionHandling:
 
     def test_structure_to_name_handles_service_error(self, client: TestClient) -> None:
         """Test structure-to-name handles service errors gracefully."""
-        with patch("app.services.naming.smiles_to_name", side_effect=ValueError("Invalid SMILES")):
+        with patch(
+            "app.services.naming.structure_to_name", side_effect=ValueError("Invalid SMILES")
+        ):
             response = client.post(
                 "/api/structure-to-name",
                 json={"smiles": "CC"},

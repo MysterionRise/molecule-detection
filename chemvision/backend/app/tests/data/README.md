@@ -3,7 +3,8 @@
 | File | What it is |
 |---|---|
 | `repo_cases.json` | The 9 names this repo used as examples before it had an engine, with their structures |
-| `pubchem4000.tsv.gz` | 4,000 molecules from PubChem with name and SMILES. 106 have no name. Name to structure uses the first 3,000 that have one |
+| `pubchem4000.tsv.gz` | 4,000 molecules from PubChem with name and SMILES. 106 have no name. Name to structure uses the first 3,000 that have one, structure to name every eighth molecule |
+| `textbook50.json` | 50 small molecules from a first course in organic chemistry, as SMILES |
 | `esol.tsv` | The 1,128 names and SMILES of ESOL, a set of measured solubilities. Everyday, trade and systematic names mixed |
 
 The PubChem sample comes from the Hugging Face dataset

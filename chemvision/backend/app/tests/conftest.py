@@ -17,10 +17,11 @@ def reset_rate_limiter() -> None:
 
 
 @pytest.fixture(scope="session", autouse=True)
-def stop_name_engine() -> Iterator[None]:
-    """End the engine's child process after the last test. The first test to need it starts it."""
+def stop_engines() -> Iterator[None]:
+    """End the child processes after the last test. The first test to need one starts it."""
     yield
-    naming.engine.stop()
+    naming.reader.stop()
+    naming.namer.stop()
 
 
 @pytest.fixture

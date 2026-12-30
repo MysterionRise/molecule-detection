@@ -84,7 +84,7 @@ class StructureResponse(BaseModel):
 
 # Structure to Name
 class StructureToNameRequest(BaseModel):
-    """Request to convert SMILES to IUPAC name."""
+    """Request to convert SMILES to a systematic name."""
 
     smiles: str = Field(
         description="SMILES notation",
@@ -95,9 +95,14 @@ class StructureToNameRequest(BaseModel):
 
 
 class NameResponse(BaseModel):
-    """Response containing an IUPAC name."""
+    """Response containing a name that was read back as the same molecule."""
 
-    name: str = Field(description="IUPAC chemical name")
+    name: str = Field(description="Systematic name. OPSIN reads it as exactly this molecule")
     source: Literal["ml", "tool"] = Field(
         description="How it was found: a trained model (ml) or a rule-based program (tool)"
     )
+    smiles: str = Field(description="Canonical SMILES notation of the molecule")
+    inchikey: str | None = Field(
+        description="InChIKey, or null if InChI cannot describe the molecule"
+    )
+    svg: str = Field(description="Drawing of the molecule, as an SVG document")

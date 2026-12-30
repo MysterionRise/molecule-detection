@@ -40,6 +40,7 @@ section "Backend"
 cd backend || exit 1
 
 run_check "Backend: Install locked dependencies" uv sync --quiet --locked --extra dev
+run_check "Backend: Fetch Orthonym's Java programs" uv run --no-sync orthonym --fetch-jars
 run_check "Backend: Ruff lint" uv run --no-sync ruff check .
 run_check "Backend: Ruff format check" uv run --no-sync ruff format --check .
 run_check "Backend: Mypy type check" uv run --no-sync mypy app

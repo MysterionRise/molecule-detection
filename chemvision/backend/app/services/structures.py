@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from rdkit import Chem, RDLogger
 from rdkit.Chem import rdCIPLabeler
 from rdkit.Chem.Draw import rdMolDraw2D
+from rdkit.Chem.MolStandardize import rdMolStandardize
 
 # A plain chain takes about 0.3 s to draw at 500 atoms, 3 s at 1,000 and 23 s at 2,000. Proteins,
 # sugars and strands of DNA or RNA are slower: 1 to 4 s at 430 to 500 atoms, so some of them are over
@@ -71,6 +72,25 @@ def describe(smiles: str) -> Structure:
         inchikey=Chem.MolToInchiKey(molecule) or None,  # type: ignore[no-untyped-call]
         svg=_draw(molecule),
     )
+
+
+def is_same_molecule(first: str, second: str) -> bool:
+    """Find out if two SMILES describe exactly the same molecule.
+
+    Charges, isotopes, the arrangement in space and the place of every hydrogen atom have to be the
+    same. The only thing that does not count is the style of drawing, as in S=O and [S+][O-].
+    """
+    style = _in_one_style(first)
+    return style is not None and style == _in_one_style(second)
+
+
+def _in_one_style(smiles: str) -> str | None:
+    molecule = Chem.MolFromSmiles(smiles)
+    if molecule is None:
+        return None
+    molecule = rdMolStandardize.Normalizer().normalize(molecule)
+    # Writing it once is not always enough: the text can change when it is read again
+    return str(Chem.CanonSmiles(Chem.MolToSmiles(molecule)))  # type: ignore[no-untyped-call]
 
 
 def is_same_skeleton(first: str, second: str) -> bool:

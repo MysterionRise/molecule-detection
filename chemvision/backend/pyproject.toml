@@ -25,6 +25,9 @@ dependencies = [
     "jdk4py>=25.0.5.1",
     "jpype1>=1.8.1",
     "rdkit>=2026.9.3",
+    # Structure to name: two programs that write names. See ADR 0007
+    "orthonym>=1.2.1",
+    "openclatura>=0.4.6",
 ]
 
 [project.optional-dependencies]
@@ -40,6 +43,9 @@ dev = [
 ]
 
 [tool.uv]
+# Orthonym asks for one exact, older version of each of these. It writes the same names with ours, and
+# we need the updates. ADR 0007 says how that was tested
+override-dependencies = ["jpype1>=1.8.1", "lxml>=6.1.3", "rdkit>=2026.9.3"]
 # RDKit lists Pillow but needs it only for PNG images and we draw SVG. Pillow reads untrusted files,
 # so it has frequent security fixes. Remove this line if the backend ever has to open images itself
 exclude-dependencies = ["pillow"]
@@ -107,7 +113,7 @@ strict = true
 plugins = ["pydantic.mypy"]
 
 [[tool.mypy.overrides]]
-module = "jpype"
+module = ["jpype", "openclatura", "orthonym", "orthonym.*"]
 ignore_missing_imports = true
 
 [tool.bandit]

@@ -126,21 +126,27 @@ async def name_to_structure(request: NameToStructureRequest) -> StructureRespons
     "/structure-to-name",
     response_model=NameResponse,
     responses={
-        422: {"model": InvalidRequestBody, "description": "The request is not valid"},
-        501: {"model": ErrorBody, "description": "Not available yet"},
+        422: {
+            "model": ErrorBody | InvalidRequestBody,
+            "description": "The structure has no result, or the request is not valid",
+        },
+        503: {"model": ErrorBody, "description": "The naming programs are not available"},
     },
 )
 async def structure_to_name(request: StructureToNameRequest) -> NameResponse:
-    """Convert SMILES notation to a chemical name. Not available yet: always returns 501."""
+    """
+    Convert SMILES notation to a systematic name.
+
+    The answer is a name that OPSIN reads back as exactly the same molecule. It is not always the
+    preferred IUPAC name. Without such a name, the endpoint returns 422.
+    """
     logger.info("structure_to_name_request", smiles=request.smiles)
 
-    name = await _handle_conversion(
+    return await _handle_conversion(
         operation="structure_to_name",
-        convert_fn=lambda: naming.smiles_to_name(request.smiles),
+        convert_fn=lambda: naming.structure_to_name(request.smiles),
         log_context={"smiles": request.smiles},
     )
-
-    return NameResponse(name=name, source="tool")
 
 
 @router.post(

@@ -1,4 +1,7 @@
-"""Runs the OPSIN worker process: starts it, limits its time, and replaces it when it fails."""
+"""Runs a worker process: starts it, limits its time, and replaces it when it fails.
+
+worker.py is the other side.
+"""
 
 import itertools
 import json
@@ -11,28 +14,42 @@ from typing import Any
 
 import structlog
 
-from app.services.errors import EngineUnavailableError, NameTooComplexError
+from app.services.errors import EngineUnavailableError
 
 logger = structlog.get_logger()
 
 _BACKEND_ROOT = Path(__file__).resolve().parents[2]
-_WORKER_COMMAND = (sys.executable, "-m", "app.services.opsin_worker")
 
 
-class OpsinEngine:
-    """One worker process that reads one name at a time. Safe to use from several threads."""
+class WorkerStoppedError(Exception):
+    """The worker took too long or crashed on this request. The next request gets a new worker."""
+
+
+class Engine:
+    """One worker process that handles one request at a time. Safe to use from several threads."""
 
     def __init__(
         self,
+        worker: str,
         timeout: float,
         startup_timeout: float = 30.0,
         queue_timeout: float = 10.0,
-        command: Sequence[str] = _WORKER_COMMAND,
+        command: Sequence[str] | None = None,
     ) -> None:
+        """Prepare an engine without starting it.
+
+        Args:
+            worker: Name of the module to run, inside app.services.
+            timeout: How many seconds one request may take.
+            startup_timeout: How many seconds the worker may take to start.
+            queue_timeout: How many seconds a request may wait for the ones before it.
+            command: For tests: what to run instead of the module.
+        """
         self._timeout = timeout
         self._startup_timeout = startup_timeout
         self._queue_timeout = queue_timeout
-        self._command = command
+        self._command = command or (sys.executable, "-m", f"app.services.{worker}")
+        self._logger = logger.bind(worker=worker)
         self._lock = threading.Lock()
         self._process: subprocess.Popen[str] | None = None
         self._request_ids = itertools.count(1)
@@ -43,7 +60,7 @@ class OpsinEngine:
             with self._lock:
                 self._ensure_running()
         except EngineUnavailableError:
-            logger.error("opsin_warm_up_failed")
+            self._logger.error("worker_warm_up_failed")
 
     def stop(self) -> None:
         """End the worker. The next request starts a new one."""
@@ -57,29 +74,34 @@ class OpsinEngine:
                 process.kill()
                 process.communicate()
 
-    def convert(self, name: str) -> dict[str, Any]:
-        """Send one name to the worker and return its reply."""
+    def ask(self, **request: Any) -> dict[str, Any]:
+        """Send one request to the worker and return its reply.
+
+        Raises:
+            WorkerStoppedError: if the worker took too long or crashed on this request.
+            EngineUnavailableError: if it does not work at all, or is busy with other requests.
+        """
         if not self._lock.acquire(timeout=self._queue_timeout):
-            logger.warning("opsin_busy")
+            self._logger.warning("worker_busy")
             raise EngineUnavailableError()
         try:
             process = self._ensure_running()
-            request = {"id": next(self._request_ids), "name": name}
-            reply = self._exchange(process, request, self._timeout)
+            numbered_request = {**request, "id": next(self._request_ids)}
+            reply = self._exchange(process, numbered_request, self._timeout)
         finally:
             self._lock.release()
 
         if reply is None:
-            raise NameTooComplexError()
+            raise WorkerStoppedError()
         return reply
 
     def _ensure_running(self) -> subprocess.Popen[str]:
         if self._process is not None and self._process.poll() is None:
             return self._process
 
-        logger.info("opsin_starting")
+        self._logger.info("worker_starting")
         try:
-            # Names are never part of the command: they reach the worker through stdin, as JSON.
+            # User input is never part of the command: it reaches the worker through stdin, as JSON.
             # It gets its own session, so that Ctrl+C in a terminal reaches only the server
             self._process = subprocess.Popen(  # nosec B603
                 self._command,
@@ -92,12 +114,12 @@ class OpsinEngine:
             )
             reply = self._exchange(self._process, None, self._startup_timeout)
         except (OSError, EngineUnavailableError) as e:
-            logger.error("opsin_start_failed", error=repr(e))
+            self._logger.error("worker_start_failed", error=repr(e))
             raise EngineUnavailableError() from e
         # The time limit can end the process just as it reports to be ready
         if reply is None or reply["status"] != "ready" or self._process is None:
             self._discard()
-            logger.error("opsin_start_failed", reply=reply)
+            self._logger.error("worker_start_failed", reply=reply)
             raise EngineUnavailableError()
         return self._process
 
@@ -131,7 +153,7 @@ class OpsinEngine:
 
         reply = _parse_reply(line, expected_id=request["id"] if request else None)
         if expired.is_set() or reply is None:
-            logger.warning("opsin_worker_lost", timed_out=expired.is_set(), last_line=line[:200])
+            self._logger.warning("worker_lost", timed_out=expired.is_set(), last_line=line[:200])
             self._discard()
         if reply is None and line and not expired.is_set():
             raise EngineUnavailableError()

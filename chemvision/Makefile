@@ -51,6 +51,6 @@ clean:
 
 install:
 	@echo "Installing backend dependencies..."
-	cd backend && uv sync --locked --extra dev
+	cd backend && uv sync --locked --extra dev && uv run --no-sync orthonym --fetch-jars
 	@echo "Installing frontend dependencies..."
 	cd frontend && pnpm install --frozen-lockfile

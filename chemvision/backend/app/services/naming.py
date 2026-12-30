@@ -1,20 +1,25 @@
 """Conversion between chemical names and structures."""
 
 import re
+from typing import Any
 
 from app.core.config import settings
-from app.models.schemas import StructureResponse, SynonymMatch
+from app.models.schemas import NameResponse, StructureResponse, SynonymMatch
+from app.services.engine import Engine, WorkerStoppedError
 from app.services.errors import (
     AmbiguousNameError,
+    InvalidSmilesError,
     InvalidStructureError,
     NameNotRecognizedError,
-    NotAvailableYetError,
+    NameTooComplexError,
+    NoVerifiedNameError,
+    StructureTooComplexError,
     StructureTooLargeError,
 )
-from app.services.opsin import OpsinEngine
 from app.services.synonyms import normalize
 
-engine = OpsinEngine(timeout=settings.name_timeout_seconds)
+reader = Engine("opsin_worker", timeout=settings.name_timeout_seconds)
+namer = Engine("naming_worker", timeout=settings.naming_timeout_seconds)
 
 _CHEBI_PAGE = "https://www.ebi.ac.uk/chebi/{id}"
 _MAX_MEANINGS = 5
@@ -33,6 +38,9 @@ _PAIRED_ELEMENTS = {
     "[I]": "diiodine",
 }
 
+_HYDROHALIDES = {"Cl": "hydrochloride", "Br": "hydrobromide", "I": "hydroiodide"}
+_MULTIPLES = {1: "", 2: "di", 3: "tri", 4: "tetra"}
+
 
 def clean_name(name: str) -> str:
     """Fix the spacing of a name, and nothing else.
@@ -43,13 +51,16 @@ def clean_name(name: str) -> str:
     return re.sub(r"\s*;\s*", "; ", " ".join(name.split())).strip()
 
 
-def name_to_structure(name: str, engine: OpsinEngine = engine) -> StructureResponse:
+def name_to_structure(name: str, reader: Engine = reader) -> StructureResponse:
     """Convert a chemical name to a structure. Blocks for up to a few seconds.
 
     Raises:
         ConversionError: if there is no result; the subclass says why.
     """
-    reply = engine.convert(clean_name(name))
+    try:
+        reply = reader.ask(name=clean_name(name))
+    except WorkerStoppedError as e:
+        raise NameTooComplexError() from e
     match reply["status"]:
         case "ok":
             synonym = reply.get("synonym")
@@ -177,6 +188,72 @@ def _explain(smiles: str, engine_warnings: list[list[str]]) -> list[str]:
     return explained + list(dict.fromkeys(others))
 
 
-def smiles_to_name(smiles: str) -> str:
-    """Convert SMILES to a chemical name. Planned for session 4 of docs/ROADMAP.md."""
-    raise NotAvailableYetError("Structure to name is not available yet.")
+def structure_to_name(smiles: str, reader: Engine = reader, namer: Engine = namer) -> NameResponse:
+    """Find a systematic name for a SMILES. Blocks for up to about 15 seconds.
+
+    Two programs propose names. Only a name that OPSIN reads as exactly the same molecule counts.
+
+    Raises:
+        ConversionError: if there is no result; the subclass says why.
+    """
+    if len(smiles.split()) != 1:
+        raise InvalidSmilesError("Enter one SMILES, without spaces or line breaks inside.")
+    try:
+        structure = reader.ask(smiles=smiles.strip())
+        match structure.pop("status"):
+            case "invalid":
+                raise InvalidSmilesError()
+            case "too_large":
+                raise StructureTooLargeError()
+
+        names = _propose_names(structure["smiles"], namer)
+        check = reader.ask(smiles=structure["smiles"], names=names)
+    except WorkerStoppedError as e:
+        raise StructureTooComplexError() from e
+    if check["status"] != "ok":
+        raise NoVerifiedNameError()
+    return NameResponse(name=check["name"], source="tool", **structure)
+
+
+def _propose_names(smiles: str, namer: Engine) -> list[str]:
+    """Ask both programs for a name, and put the better one first. See ADR 0007.
+
+    Orthonym writes the best names, but only those it calls preferred. For other molecules, Openclatura
+    is easier to read. But it puts nothing between the parts of a mixture, as in "water water".
+    """
+    if salt := _split_hydrohalide(smiles):
+        base, ending = salt
+        return [f"{name} {ending}" for name in _propose_names(base, namer)]
+
+    # The fast one first: Orthonym can run out of time, and then the next request has to wait
+    openclatura = _propose_name("openclatura", smiles, namer)
+    orthonym = _propose_name("orthonym", smiles, namer)
+    parts = smiles.split(".")
+    is_mixture = len(parts) > 1 and not any(_is_ion(part) for part in parts)
+    if orthonym.get("is_preferred") or is_mixture:
+        proposals = [orthonym, openclatura]
+    else:
+        proposals = [openclatura, orthonym]
+    return [proposal["name"] for proposal in proposals if proposal["status"] == "ok"]
+
+
+def _split_hydrohalide(smiles: str) -> tuple[str, str] | None:
+    """Split a salt such as CN.Cl into CN and "hydrochloride", which both programs avoid."""
+    parts = smiles.split(".")
+    acids = [part for part in parts if part in _HYDROHALIDES]
+    bases = [part for part in parts if part not in _HYDROHALIDES]
+    if len(bases) != 1 or len(set(acids)) != 1 or len(acids) not in _MULTIPLES:
+        return None
+    return bases[0], _MULTIPLES[len(acids)] + _HYDROHALIDES[acids[0]]
+
+
+def _is_ion(smiles: str) -> bool:
+    charges = re.findall(r"([+-])(\d*)\]", smiles)
+    return sum(int(sign + (number or "1")) for sign, number in charges) != 0
+
+
+def _propose_name(program: str, smiles: str, namer: Engine) -> dict[str, Any]:
+    try:
+        return namer.ask(program=program, smiles=smiles)
+    except WorkerStoppedError:
+        return {"status": "none"}  # the other program may still have a name

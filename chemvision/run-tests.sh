@@ -25,6 +25,7 @@ cd backend
 
 echo "→ Installing backend dependencies..."
 uv sync --quiet --locked --extra dev
+uv run --no-sync orthonym --fetch-jars
 
 echo "→ Running ruff (lint)..."
 uv run --no-sync ruff check .

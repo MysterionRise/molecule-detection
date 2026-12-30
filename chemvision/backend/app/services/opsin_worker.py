@@ -1,25 +1,20 @@
 """Child process that turns names into structures with OPSIN, a table of other names, and RDKit.
 
-Reads one request per line from stdin, as JSON, and writes one JSON reply per line to stdout. A reply
-carries the id of its request.
-It runs apart from the web server because a single name can hang or crash it. See opsin.py for the
-other side, and ADR 0005 for the reasons.
+It also checks the names that naming_worker.py proposes, by reading them back.
+See worker.py for how it talks to the web server, and ADR 0005 for why it runs apart from it.
 """
 
-import faulthandler
 import importlib.util
-import json
-import os
 import re
-import sys
-from collections.abc import Callable, Iterable
+from collections.abc import Iterable
 from dataclasses import asdict
 from pathlib import Path
-from typing import Any, TextIO
+from typing import Any
 
 import jdk4py
 import jpype
 
+from app.services import worker
 from app.services.stereo import (
     depends_on_sign,
     find_unshown_stereo,
@@ -33,12 +28,10 @@ from app.services.structures import (
     describe,
     has_free_valence,
     is_open_sugar,
+    is_same_molecule,
     is_same_substance,
 )
 from app.services.synonyms import Synonym, SynonymTable, Trust, normalize
-
-# The parent stops slow work much earlier. This is for a worker whose parent was killed meanwhile
-MAX_SECONDS = 60.0
 
 JVM_OPTIONS = [
     "-Xmx128m",
@@ -70,9 +63,7 @@ def _opsin_jar() -> Path:
 
 
 def _start_opsin() -> Any:
-    # Java adds the options in these variables to ours, and could then ignore the memory limit
-    for variable in ("JAVA_TOOL_OPTIONS", "_JAVA_OPTIONS", "JDK_JAVA_OPTIONS"):
-        os.environ.pop(variable, None)
+    worker.forget_java_options()
     jvm = next(jdk4py.JAVA_HOME.rglob("libjvm.*"), None) or next(jdk4py.JAVA_HOME.rglob("jvm.dll"))
     jpype.startJVM(str(jvm), *JVM_OPTIONS, classpath=[str(_opsin_jar())], convertStrings=True)
     return jpype.JClass("uk.ac.cam.ch.wwmm.opsin.NameToStructure").getInstance()
@@ -162,23 +153,54 @@ def use_table(name: str, entry: Synonym, warnings: Iterable[list[str]] = ()) -> 
 
 
 def read_systematic_name(opsin: Any, name: str) -> dict[str, Any]:
-    """Read one name with OPSIN."""
-    # The Java bridge fails on characters outside the basic plane, such as emoji
-    if any(ord(character) > 0xFFFF for character in name):
-        return {"status": "unreadable", "reason": "Unsupported character"}
+    """Read one name with OPSIN, and draw the molecule."""
+    result = _parse(opsin, name)
+    if isinstance(result, str):
+        return {"status": "unreadable", "reason": result}
+    reply = check_structure(result.getSmiles())
+    if reply["status"] != "ok":
+        return reply
+    return {**reply, "warnings": _find_doubts(opsin, name, result)}
 
-    result = opsin.parseChemicalName(name)
-    smiles = result.getSmiles()
-    if smiles is None:
-        return {"status": "unreadable", "reason": result.getMessage()}
 
+def check_structure(smiles: str) -> dict[str, Any]:
+    """Check a SMILES string and draw the molecule."""
     try:
-        structure = describe(smiles)
+        return {"status": "ok", **asdict(describe(smiles))}
     except InvalidMoleculeError:
         return {"status": "invalid"}
     except TooManyAtomsError:
         return {"status": "too_large"}
 
+
+def find_correct_name(opsin: Any, smiles: str, names: Iterable[str]) -> dict[str, Any]:
+    """Return the first name that OPSIN reads as exactly this molecule.
+
+    A name does not count if OPSIN has doubts, or if it says more than the SMILES does, as "rac-" does.
+    The table of everyday names has no say: it has mistakes, and OPSIN's reading follows from the name.
+    """
+    for name in names:
+        result = _parse(opsin, name)
+        if (
+            not isinstance(result, str)
+            and is_same_molecule(smiles, result.getSmiles())
+            and not _find_doubts(opsin, name, result)
+        ):
+            return {"status": "ok", "name": name}
+    return {"status": "none"}
+
+
+def _parse(opsin: Any, name: str) -> Any:
+    """Return OPSIN's result, or its explanation if it cannot read the name."""
+    # The Java bridge fails on characters outside the basic plane, such as emoji
+    if any(ord(character) > 0xFFFF for character in name):
+        return "Unsupported character"
+    result = opsin.parseChemicalName(name)
+    return str(result.getMessage()) if result.getSmiles() is None else result
+
+
+def _find_doubts(opsin: Any, name: str, result: Any) -> list[list[str]]:
+    """Collect OPSIN's warnings, and what the name says about the arrangement but SMILES cannot show."""
     warnings = [(str(w.getType()), w.getMessage()) for w in result.getWarnings()]
     unshown_stereo = find_unshown_stereo(
         name,
@@ -187,47 +209,26 @@ def read_systematic_name(opsin: Any, name: str) -> dict[str, Any]:
         parse=lambda other_name: opsin.parseChemicalName(other_name).getSmiles(),
     )
     other_warnings = [[kind, text] for kind, text in warnings if kind != "STEREOCHEMISTRY_IGNORED"]
-    return {"status": "ok", "warnings": other_warnings + unshown_stereo, **asdict(structure)}
+    return other_warnings + unshown_stereo
 
 
-def _take_over_stdout() -> TextIO:
-    """Return the real stdout, for replies only. Whatever else is printed goes to stderr from now on.
-
-    Java prints its own warnings to stdout, where the parent would take them for a reply.
-    """
-    replies = os.fdopen(os.dup(sys.stdout.fileno()), "w", encoding="utf-8")
-    os.dup2(sys.stderr.fileno(), sys.stdout.fileno())
-    return replies
-
-
-def serve(replies: TextIO, convert_name: Callable[[str], dict[str, Any]]) -> None:
-    """Answer requests until the parent closes stdin."""
-
-    def send(reply: dict[str, Any]) -> None:
-        replies.write(json.dumps(reply) + "\n")
-        replies.flush()
-
-    # The first conversion is slow. It also proves that Java, OPSIN and RDKit all work
-    ready = convert_name("ethanol")["status"] == "ok"
-    faulthandler.cancel_dump_traceback_later()
-    send({"status": "ready" if ready else "broken"})
-
-    for line in sys.stdin:
-        request = json.loads(line)
-        faulthandler.dump_traceback_later(MAX_SECONDS, exit=True)
-        reply = convert_name(request["name"])
-        faulthandler.cancel_dump_traceback_later()
-        send({"id": request["id"], **reply})
+def answer(opsin: Any, table: SynonymTable, request: dict[str, Any]) -> dict[str, Any]:
+    """Answer one request: read a name, check a structure, or find the correct name of a structure."""
+    match request:
+        case {"name": name}:
+            return convert(opsin, table, name)
+        case {"smiles": smiles, "names": names}:
+            return find_correct_name(opsin, smiles, names)
+        case _:
+            return check_structure(request["smiles"])
 
 
-def main() -> None:
-    """Start OPSIN and serve."""
-    replies = _take_over_stdout()  # before Java starts
-    faulthandler.dump_traceback_later(MAX_SECONDS, exit=True)
+def start() -> worker.Answer:
+    """Start OPSIN and load the table."""
     opsin = _start_opsin()
     table = SynonymTable()
-    serve(replies, lambda name: convert(opsin, table, name))
+    return lambda request: answer(opsin, table, request)
 
 
 if __name__ == "__main__":
-    main()
+    worker.serve(start, first_request={"name": "ethanol"})

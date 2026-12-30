@@ -51,8 +51,7 @@ class StructureTooLargeError(ConversionError):
     status_code = 422
     error_code = "STRUCTURE_TOO_LARGE"
     message = (
-        "This molecule is too large to draw. "
-        "The limit is 500 atoms, not counting most hydrogen atoms."
+        "This molecule is too large. The limit is 500 atoms, not counting most hydrogen atoms."
     )
 
 
@@ -72,7 +71,37 @@ class EngineUnavailableError(ConversionError):
 
     status_code = 503
     error_code = "ENGINE_UNAVAILABLE"
-    message = "Reading names is not available right now. Please try again in a moment."
+    message = "This conversion is not available right now. Please try again in a moment."
+
+
+class InvalidSmilesError(ConversionError):
+    """The input is not a SMILES of a valid molecule."""
+
+    status_code = 422
+    error_code = "INVALID_SMILES"
+    message = (
+        "This is not a valid SMILES. Check brackets, ring numbers, and upper and lower case. "
+        "If it is a name, use Name to Structure."
+    )
+
+
+class StructureTooComplexError(ConversionError):
+    """The engine ran out of time or memory on this structure."""
+
+    status_code = 422
+    error_code = "STRUCTURE_TOO_COMPLEX"
+    message = "Drawing this molecule took too long, so it was stopped."
+
+
+class NoVerifiedNameError(ConversionError):
+    """No program could write a name that reads back as the same molecule."""
+
+    status_code = 422
+    error_code = "NO_VERIFIED_NAME"
+    message = (
+        "We found no name for this molecule that passed our check. We show a name only if reading it "
+        "gives back exactly the same molecule."
+    )
 
 
 class NotAvailableYetError(ConversionError):
