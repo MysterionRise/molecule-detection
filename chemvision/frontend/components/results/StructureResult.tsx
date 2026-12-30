@@ -1,3 +1,4 @@
+import { MoleculeDrawing } from '@/components/results/MoleculeDrawing'
 import { ResultCard } from '@/components/results/ResultCard'
 import type { StructureResponse } from '@/lib/api'
 import { TriangleAlert } from 'lucide-react'
@@ -53,15 +54,7 @@ export function StructureResult({ result, input }: StructureResultProps) {
         </div>
       )}
 
-      {/* As an image, the SVG cannot run scripts or load anything, whatever it contains. */}
-      {/* eslint-disable-next-line @next/next/no-img-element -- a data URL has nothing to optimize */}
-      <img
-        src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(result.svg)}`}
-        alt={`Drawing of ${input}, SMILES ${result.smiles}`}
-        width={480}
-        height={320}
-        className="mx-auto h-auto max-w-full rounded border border-green-200 bg-white"
-      />
+      <MoleculeDrawing svg={result.svg} alt={`Drawing of ${input}, SMILES ${result.smiles}`} />
 
       {result.inchikey && (
         <p className="break-all text-sm text-green-900">

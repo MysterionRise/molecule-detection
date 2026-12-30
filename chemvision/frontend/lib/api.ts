@@ -30,8 +30,14 @@ export interface StructureResponse {
 }
 
 export interface NameResponse {
+  /** Reading this name gives back exactly this molecule. */
   name: string
   source: ResultSource
+  smiles: string
+  /** Null for molecules that InChI cannot describe. */
+  inchikey: string | null
+  /** Drawing of the molecule, as an SVG document. */
+  svg: string
 }
 
 export interface ErrorDetail {
@@ -193,7 +199,7 @@ export const apiClient = {
   },
 
   /**
-   * Convert SMILES notation to IUPAC chemical name.
+   * Convert SMILES notation to a systematic chemical name.
    */
   async structureToName(smiles: string): Promise<NameResponse> {
     const response = await fetchWithTimeout(`${getApiUrl()}/api/structure-to-name`, {

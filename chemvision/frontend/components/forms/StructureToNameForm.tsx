@@ -8,7 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Textarea } from '@/components/ui/textarea'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
-import { ResultCard } from '@/components/results/ResultCard'
+import { NameResult } from '@/components/results/NameResult'
 import { apiClient, ApiError, type NameResponse } from '@/lib/api'
 import { Loader2 } from 'lucide-react'
 
@@ -20,7 +20,7 @@ type FormData = z.infer<typeof formSchema>
 
 export function StructureToNameForm() {
   const [isLoading, setIsLoading] = useState(false)
-  const [result, setResult] = useState<NameResponse | null>(null)
+  const [converted, setConverted] = useState<{ smiles: string; result: NameResponse } | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   const {
@@ -31,14 +31,18 @@ export function StructureToNameForm() {
     resolver: zodResolver(formSchema),
   })
 
+  const clearResult = () => {
+    setError(null)
+    setConverted(null)
+  }
+
   const onSubmit = async (data: FormData) => {
     setIsLoading(true)
-    setError(null)
-    setResult(null)
+    clearResult()
 
     try {
       const response = await apiClient.structureToName(data.smiles)
-      setResult(response)
+      setConverted({ smiles: data.smiles.trim(), result: response })
     } catch (err) {
       if (err instanceof ApiError) {
         setError(err.message)
@@ -54,18 +58,20 @@ export function StructureToNameForm() {
     <div className="space-y-6">
       <Card>
         <CardHeader>
-          <CardTitle>Structure to IUPAC Name</CardTitle>
+          <CardTitle>Structure to Name</CardTitle>
           <CardDescription>
-            Enter a SMILES notation to get a chemical name. Not available yet.
+            Enter a SMILES notation, a way to write a molecule as text, to get a systematic name.
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+          <form onSubmit={handleSubmit(onSubmit, clearResult)} className="space-y-4">
             <div className="space-y-2">
               <Label htmlFor="smiles">SMILES Notation</Label>
               <Textarea
                 id="smiles"
                 placeholder="e.g., CC(C)CC"
+                spellCheck={false}
+                autoCapitalize="none"
                 rows={4}
                 {...register('smiles')}
                 aria-invalid={errors.smiles ? 'true' : 'false'}
@@ -80,20 +86,25 @@ export function StructureToNameForm() {
 
             <Button type="submit" disabled={isLoading} className="w-full">
               {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              Convert to IUPAC Name
+              Find name
             </Button>
           </form>
         </CardContent>
       </Card>
 
-      {result && (
-        <ResultCard title="IUPAC Name" result={result.name} source={result.source} type="name" />
-      )}
+      {/* Always in the page, because screen readers miss a live region that arrives with its text. */}
+      <p role="status" className="sr-only">
+        {converted && `Found a name: ${converted.result.name}`}
+      </p>
+
+      {converted && <NameResult result={converted.result} input={converted.smiles} />}
 
       {error && (
         <Card className="border-destructive">
           <CardContent className="pt-6">
-            <p className="text-sm text-destructive">{error}</p>
+            <p className="text-sm text-destructive" role="alert">
+              {error}
+            </p>
           </CardContent>
         </Card>
       )}

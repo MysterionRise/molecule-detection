@@ -44,7 +44,7 @@ export default function Home() {
 
         {/* Footer */}
         <footer className="mt-12 text-center text-sm text-slate-600">
-          <p>Early version: Name → Structure works, the other two are on their way.</p>
+          <p>Early version: Image → Structure is on its way.</p>
         </footer>
       </div>
     </main>

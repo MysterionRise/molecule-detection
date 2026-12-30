@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { StructureToNameForm } from '@/components/forms/StructureToNameForm'
-import { apiClient, ApiError } from '@/lib/api'
+import { apiClient, ApiError, type NameResponse } from '@/lib/api'
 
 // Mock the API client
 vi.mock('@/lib/api', () => ({
@@ -22,6 +22,14 @@ vi.mock('@/lib/api', () => ({
   },
 }))
 
+const methylbutane: NameResponse = {
+  name: '2-methylbutane',
+  source: 'tool',
+  smiles: 'CCC(C)C',
+  inchikey: 'QWTDNUCVQCZILF-UHFFFAOYSA-N',
+  svg: '<svg xmlns="http://www.w3.org/2000/svg"/>',
+}
+
 describe('StructureToNameForm', () => {
   const user = userEvent.setup()
 
@@ -32,16 +40,16 @@ describe('StructureToNameForm', () => {
   it('renders the form with all elements', () => {
     render(<StructureToNameForm />)
 
-    expect(screen.getByText('Structure to IUPAC Name')).toBeInTheDocument()
+    expect(screen.getByText('Structure to Name')).toBeInTheDocument()
     expect(screen.getByLabelText(/SMILES Notation/i)).toBeInTheDocument()
     expect(screen.getByPlaceholderText(/e.g., CC\(C\)CC/i)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Convert to IUPAC Name/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Find name/i })).toBeInTheDocument()
   })
 
   it('shows validation error for empty input', async () => {
     render(<StructureToNameForm />)
 
-    const submitButton = screen.getByRole('button', { name: /Convert to IUPAC Name/i })
+    const submitButton = screen.getByRole('button', { name: /Find name/i })
     await user.click(submitButton)
 
     await waitFor(() => {
@@ -50,28 +58,47 @@ describe('StructureToNameForm', () => {
   })
 
   it('submits form and displays result on success', async () => {
-    const mockResponse = { name: 'isopentane', source: 'ml' as const }
-    vi.mocked(apiClient.structureToName).mockResolvedValueOnce(mockResponse)
+    vi.mocked(apiClient.structureToName).mockResolvedValueOnce(methylbutane)
+
+    render(<StructureToNameForm />)
+
+    await user.type(screen.getByLabelText(/SMILES Notation/i), 'CC(C)CC ')
+    await user.click(screen.getByRole('button', { name: /Find name/i }))
+
+    expect(await screen.findByText('2-methylbutane')).toBeInTheDocument()
+    expect(screen.getByText('Verified systematic name')).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'Drawing of CC(C)CC' })).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('Found a name: 2-methylbutane')
+    expect(apiClient.structureToName).toHaveBeenCalledWith('CC(C)CC ')
+  })
+
+  it('removes the old name when the next input has none', async () => {
+    vi.mocked(apiClient.structureToName)
+      .mockResolvedValueOnce(methylbutane)
+      .mockRejectedValueOnce(new ApiError('We found no name', 'NO_VERIFIED_NAME', 'test-id', 422))
 
     render(<StructureToNameForm />)
 
     const textarea = screen.getByLabelText(/SMILES Notation/i)
+    const submitButton = screen.getByRole('button', { name: /Find name/i })
     await user.type(textarea, 'CC(C)CC')
-
-    const submitButton = screen.getByRole('button', { name: /Convert to IUPAC Name/i })
     await user.click(submitButton)
+    await screen.findByText('2-methylbutane')
 
-    await waitFor(() => {
-      expect(screen.getByText('isopentane')).toBeInTheDocument()
-      expect(screen.getByText('ML Model')).toBeInTheDocument()
-    })
+    await user.clear(textarea)
+    await user.type(textarea, '*CC')
+    await user.click(submitButton)
+    expect(await screen.findByRole('alert')).toHaveTextContent('We found no name')
+    expect(screen.queryByText('2-methylbutane')).not.toBeInTheDocument()
 
-    expect(apiClient.structureToName).toHaveBeenCalledWith('CC(C)CC')
+    await user.clear(textarea)
+    await user.click(submitButton)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Please enter a SMILES notation')
   })
 
   it('shows loading state during submission', async () => {
     vi.mocked(apiClient.structureToName).mockImplementation(
-      () => new Promise((resolve) => setTimeout(() => resolve({ name: 'test', source: 'ml' }), 100))
+      () => new Promise((resolve) => setTimeout(() => resolve(methylbutane), 100))
     )
 
     render(<StructureToNameForm />)
@@ -79,19 +106,14 @@ describe('StructureToNameForm', () => {
     const textarea = screen.getByLabelText(/SMILES Notation/i)
     await user.type(textarea, 'CC')
 
-    const submitButton = screen.getByRole('button', { name: /Convert to IUPAC Name/i })
+    const submitButton = screen.getByRole('button', { name: /Find name/i })
     await user.click(submitButton)
 
     expect(submitButton).toBeDisabled()
   })
 
   it('displays error message on API error', async () => {
-    const error = new ApiError(
-      'Structure to name conversion is not yet implemented.',
-      'NOT_IMPLEMENTED',
-      'test-id',
-      501
-    )
+    const error = new ApiError('This is not a valid SMILES.', 'INVALID_SMILES', 'test-id', 422)
     vi.mocked(apiClient.structureToName).mockRejectedValueOnce(error)
 
     render(<StructureToNameForm />)
@@ -99,13 +121,11 @@ describe('StructureToNameForm', () => {
     const textarea = screen.getByLabelText(/SMILES Notation/i)
     await user.type(textarea, 'CC')
 
-    const submitButton = screen.getByRole('button', { name: /Convert to IUPAC Name/i })
+    const submitButton = screen.getByRole('button', { name: /Find name/i })
     await user.click(submitButton)
 
     await waitFor(() => {
-      expect(
-        screen.getByText('Structure to name conversion is not yet implemented.')
-      ).toBeInTheDocument()
+      expect(screen.getByRole('alert')).toHaveTextContent('This is not a valid SMILES.')
     })
   })
 
@@ -117,7 +137,7 @@ describe('StructureToNameForm', () => {
     const textarea = screen.getByLabelText(/SMILES Notation/i)
     await user.type(textarea, 'CC')
 
-    const submitButton = screen.getByRole('button', { name: /Convert to IUPAC Name/i })
+    const submitButton = screen.getByRole('button', { name: /Find name/i })
     await user.click(submitButton)
 
     await waitFor(() => {

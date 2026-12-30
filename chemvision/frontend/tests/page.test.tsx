@@ -24,8 +24,8 @@ describe('Home Page', () => {
     expect(screen.getByLabelText('Chemical Name')).toBeInTheDocument()
   })
 
-  it('says which conversions work', () => {
+  it('says which conversion does not work yet', () => {
     render(<Home />)
-    expect(screen.getByText(/Name → Structure works/)).toBeInTheDocument()
+    expect(screen.getByText(/Image → Structure is on its way/)).toBeInTheDocument()
   })
 })
