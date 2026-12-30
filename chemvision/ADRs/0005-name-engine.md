@@ -16,7 +16,7 @@ decide where to run it. The measurements below are from a 4-core Linux machine w
 ## Decision
 
 **One child process holds both OPSIN and RDKit** (`app/services/opsin_worker.py`). The server sends it names as JSON
-lines and reads JSON lines back (`app/services/opsin.py`).
+lines and reads JSON lines back (`app/services/engine.py`, and `worker.py` on the other side).
 
 - The process starts with the server, because starting takes 1 to 9 seconds. It then stays, and handles one name at a time.
 - A name gets 2 seconds (`NAME_TIMEOUT_SECONDS`). After that, the process is killed and the next name starts a new one. A crash is handled the same way.

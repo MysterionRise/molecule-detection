@@ -10,7 +10,7 @@ code standards. Copy the ideas into properly written, tested modules, then delet
 |---|---|
 | `trivial.tsv` | 82 everyday names. Structures were written by hand; quinine, atorvastatin and similar stereo is unchecked |
 
-Session 2 built the rest: the worker and its parent are now `backend/app/services/opsin_worker.py` and `opsin.py`, and
+Session 2 built the rest: the worker and its parent are now `backend/app/services/opsin_worker.py` and `engine.py`, and
 the samples are in [`backend/app/tests/data`](../../../backend/app/tests/data/README.md). For the 3,000 names, fixing the
 spacing alone moved exact matches from 91.1% to 97.9%. The old `.lower()` cut them from 2,936 to 1,889.
 
@@ -18,13 +18,8 @@ The ESOL names are now in `backend/app/tests/data/esol.tsv`, and session 3 made 
 
 ## structure_to_name
 
-| File | What it is |
-|---|---|
-| `prototype.py` | 450-line rule-based namer on RDKit: `name_smiles("CCO")`. Raises `Unsupported` when it cannot name something |
-| `scoring.py` | The judge: name, back through OPSIN, compare molecules. Set `OPSIN_JAR` to the jar inside `py2opsin`, and put `java` on `PATH` (the copy at `jdk4py.JAVA` will do) |
-| `textbook50.json` | 50 small textbook molecules |
-
-This is the baseline that a third-party package has to beat in session 4, and the fallback if none does.
+Session 4 compared the prototype with three packages, and two of them replaced it. See
+[ADR 0007](../../../ADRs/0007-structure-to-name.md). The 50 textbook molecules are in `backend/app/tests/data/textbook50.json`.
 
 ## image_to_structure
 

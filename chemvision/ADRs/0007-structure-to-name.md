@@ -1,0 +1,91 @@
+# ADR 0007: Naming structures with two programs and a check
+
+**Date**: 2026-12-30
+
+**Status**: Accepted
+
+## Context
+
+Session 4 of the [roadmap](../docs/ROADMAP.md) turns a SMILES into a systematic name. Three open-source packages do this,
+all less than a year old: [Orthonym](https://pypi.org/project/orthonym/) 1.2.1 (MIT),
+[Openclatura](https://pypi.org/project/openclatura/) 0.4.6 (MIT) and [NISPO](https://pypi.org/project/nispo/) 0.2.2 (BSD). We
+compared them with our own prototype, on a 4-core Linux machine without network access.
+
+**Do the names mean the right molecule?** We named 2,057 molecules: 400 each from PubChem, ChEBI, ESOL (small molecules) and
+BBBP (drugs), 400 that we put together from pieces and that are in no database, and 57 simple ones. OPSIN read every name
+back. "Verified" means that the result was exactly the same molecule, including stereochemistry.
+
+| Program | Verified | Typical time | Over 2 s | Memory |
+|---|---|---|---|---|
+| Our prototype | 73.9% | 1 ms | 0 | 44 MB |
+| NISPO | 96.8% | 24 ms | 1 | 57 MB |
+| Openclatura | 96.9% | 7 ms | 1 | 74 MB |
+| Orthonym | 97.7% | 50 ms | 24 | 494 MB |
+| Orthonym, only names it calls preferred | 61.8% | 63 ms | 35 | 455 MB |
+
+**Would a chemist write the name like that?** A name can be correct and still unreadable: Orthonym may call a quinoline a
+"tricyclo[…]hexaene". For 200 molecules on which the programs differed, two AI judges each rated the three names, without
+knowing which program wrote which. They gave the same rating in 567 of 600 cases. No chemist has checked them.
+
+| Program | Good | Clumsy | Bad |
+|---|---|---|---|
+| NISPO | 40% | 19% | 41% |
+| Openclatura | 59% | 32% | 9% |
+| Orthonym | 74% | 4% | 22% |
+
+Orthonym knows its weak spot. It marks names that it takes for the preferred IUPAC name. Of those ratings, 199 of 202 were
+good. Of its other names, 88 of 198 were bad.
+
+## Decision
+
+**Two programs propose names, and a third one checks them.** Orthonym and Openclatura run in a child process of their own
+(`app/services/naming_worker.py`). The process that reads names ([ADR 0005](0005-name-engine.md)) then reads the proposals back.
+The user sees the first one that gives exactly the same molecule.
+
+**The order** (`_propose_names` in `app/services/naming.py`):
+
+| Molecule | First | Second |
+|---|---|---|
+| Orthonym has a preferred name | Orthonym | Openclatura |
+| A mixture of neutral molecules | Orthonym: "glycine—water (1/1)" | Openclatura: "2-aminoacetic acid water" |
+| Anything else | Openclatura | Orthonym |
+
+**We add "hydrochloride" ourselves.** For a base next to HCl, HBr or HI, the programs name the base. For `CN(C)C.Cl`, Orthonym
+writes "N,N-dimethylmethanaminium chloride", in which a hydrogen atom has moved, so the check rejects it. Openclatura writes
+"hydrogen chloride trimethylazane". Our answer is "N,N-dimethylmethanamine hydrochloride".
+
+**The check is strict.** Charges, isotopes, stereochemistry and the place of every hydrogen atom have to be the same. Only the style of
+drawing does not count, such as `S=O` and `[S+][O-]`. A name also fails if OPSIN has doubts about it ("dichlorobenzene"), or if it
+says more than the SMILES does ("rac-"). The table of everyday names has no say, because it has mistakes.
+
+**Without a checked name, there is no answer**, only the error `NO_VERIFIED_NAME` (422). No setting turns the check off.
+
+**The app calls it a "verified systematic name"**, not "the IUPAC name". Several correct names can exist, and we cannot prove which
+one IUPAC prefers. The drawing shows the molecule that was entered, so that a mistake in the SMILES is easy to see.
+
+**Two processes, because Orthonym needs OPSIN 2.9.0**, while we read names with 2.10.0. With 2.10.0, it writes odd names, such as
+`1^1,2^1:2^4,3^1-terphenyl`. One process can only load one of them. This also means that no program checks itself.
+
+**Each program gets 5 seconds** (`NAMING_TIMEOUT_SECONDS`). If one takes longer or crashes, its process is replaced, and the name of
+the other one still counts.
+
+**We override three of Orthonym's pinned versions.** It asks for older versions of RDKit, JPype and lxml than we use. On the 2,057
+molecules, its preferred names were the same with ours for 2,055. For the other 2, it had a name instead of none.
+
+## Alternatives considered
+
+- **Only Openclatura**: smaller and faster, and it verifies almost as many names. But we estimate that 74% of its names for all molecules are good, against 87% for the two together. Those numbers come from the same 200 molecules that led to the order above.
+- **Only Orthonym**: 82% good, but 15% bad, against 3% for the two together.
+- **NISPO as a third**: it would add about 1% more molecules, with the least readable names.
+- **Our prototype**: it was the fallback in case the packages were no good. It is in the Git history.
+- **Neural models**: they write names that look right and are not. The one we tried gave other answers when the same SMILES was written in another order.
+
+## Consequences
+
+- **98.1% of the 4,000 PubChem molecules get a verified name.** Most of the others are radicals, metal compounds, or contain unusual atoms. The test repeats every eighth molecule and fails below 98% (it had 494 of 500).
+- Half of the molecules take less than 0.15 s and 99% less than 2.5 s. 14 of the 4,000 made a program run into the time limit. The naming process uses 320 to 410 MB of memory, and the image grows by about 60 MB.
+- "Verified" is only as good as OPSIN. We repeated the check for 5,550 names with InChI instead of our own comparison, and all of them passed. With OPSIN 2.9.0 as the reader, one name gave a different molecule, so one of the two versions reads it wrongly.
+- SMILES with extensions (`|&1:1|`) are refused. RDKit would ignore the part that says "this is a mix of mirror images".
+- Orthonym needs two Java programs that are not on PyPI: OPSIN 2.9.0 and [centres](https://github.com/SiMolecule/centres) 1.2.1. It downloads them from GitHub (16 MB) and compares them with built-in checksums. `make install`, CI and the image build do that ahead of time. In the image, downloads at run time are off.
+- centres contains the CDK (LGPL) and vecmath (GPL with classpath exception). Whoever publishes our image has to include their licences.
+- Both packages are young and can change their names from version to version. The check makes that safe, but names in tests may need an update.

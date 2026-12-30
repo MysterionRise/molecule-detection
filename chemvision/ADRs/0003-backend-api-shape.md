@@ -2,7 +2,7 @@
 
 **Date**: 2025-01-15
 
-**Status**: Accepted. Updated 2026-12-24 with the drawing, InChIKey and warnings, and the codes for names without a result, and 2026-12-25 with everyday names
+**Status**: Accepted. Updated 2026-12-24 with the drawing, InChIKey and warnings, and the codes for names without a result, 2026-12-25 with everyday names, and 2026-12-30 with structure to name
 
 ## Context
 
@@ -24,7 +24,7 @@ Response: { "smiles": string, "inchikey": string|null, "svg": string, "warnings"
 
 POST /api/structure-to-name
 Request:  { "smiles": string }
-Response: { "name": string, "source": "ml"|"tool" }
+Response: { "name": string, "source": "ml"|"tool", "smiles": string, "inchikey": string|null, "svg": string }
 
 POST /api/image-to-structure
 Request:  multipart/form-data with "image" field
@@ -51,6 +51,7 @@ All errors follow a standard shape:
 **Error Codes**:
 - `NOT_IMPLEMENTED`: Not available yet (HTTP 501)
 - `NAME_NOT_RECOGNIZED`, `NAME_AMBIGUOUS`, `INVALID_STRUCTURE`, `STRUCTURE_TOO_LARGE`, `NAME_TOO_COMPLEX`: This name has no result (HTTP 422)
+- `INVALID_SMILES`, `NO_VERIFIED_NAME`, `STRUCTURE_TOO_COMPLEX`: This structure has no result (HTTP 422)
 - `ENGINE_UNAVAILABLE`: The engine does not work (HTTP 503)
 - `INVALID_IMAGE_TYPE`: Wrong file format (HTTP 400)
 - `CONVERSION_ERROR`: Processing failed (HTTP 500)

@@ -57,8 +57,10 @@ We follow the testing pyramid with emphasis on:
 
 **Files:**
 - `test_naming_service.py` - Names to structures with the real engine, including 3,000 PubChem and 1,128 ESOL names
-- `test_opsin_engine.py` - Time limits, crashes and restarts of the engine process
-- `test_opsin_worker.py` - The process itself, without Java
+- `test_structure_to_name.py` - Structures to names with the real engines, that wrong names are never shown, and 500 PubChem molecules
+- `test_engine.py` - Time limits, crashes and restarts of a child process
+- `test_worker.py` - The child process itself
+- `test_opsin_worker.py` - Which answer counts, OPSIN's or the table's
 - `test_synonyms.py` - The table of everyday names
 - `test_stereo.py` - Which names say more than SMILES can show
 - `test_structures.py` - Checking and drawing molecules

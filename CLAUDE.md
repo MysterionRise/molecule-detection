@@ -7,9 +7,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ChemVision is a web application for molecular structure recognition and chemical nomenclature conversion. It provides three core operations:
 - **Image → Structure**: Extract SMILES notation from molecular diagrams (OCSR)
 - **Name → Structure**: Convert IUPAC chemical names to SMILES
-- **Structure → Name**: Generate IUPAC names from SMILES
+- **Structure → Name**: Generate systematic names from SMILES
 
-Early version: Name → Structure works, through OPSIN, RDKit and a table of everyday names from ChEBI. The other two return HTTP 501. The plan, split into sessions, is in `chemvision/docs/ROADMAP.md`.
+Early version: Name → Structure works, through OPSIN, RDKit and a table of everyday names from ChEBI. Structure → Name works, through Orthonym and Openclatura, checked by OPSIN. Image → Structure returns HTTP 501. The plan, split into sessions, is in `chemvision/docs/ROADMAP.md`.
 
 ## Repository Structure
 
@@ -25,7 +25,7 @@ chemvision/
 ├── ml/            # Empty placeholder
 ├── ops/           # Docker Compose configuration
 ├── docs/          # ROADMAP.md, spikes/ (prototypes and test samples), older reports
-├── ADRs/          # Architecture Decision Records (0001–0006)
+├── ADRs/          # Architecture Decision Records (0001–0007)
 └── SECURITY.md    # Security policy and vulnerability reporting
 ```
 
@@ -41,7 +41,7 @@ make lint     # Run all linters (ruff check and format check, mypy, eslint)
 make fmt      # Format all code (ruff format, prettier)
 make build    # Build Docker images
 make clean    # Clean up containers and artifacts
-make install  # Install the locked dependencies locally (uv + pnpm)
+make install  # Install the locked dependencies locally (uv + pnpm), and two Java files for Orthonym
 ```
 
 Run `./ci-check.sh` before pushing to run the CI checks locally; it works from any folder and skips the image builds, with a message, if Docker is not running. `./run-tests.sh` does the same without Docker and the browser tests, and stops at the first failure.
@@ -66,9 +66,9 @@ pnpm test:e2e    # Browser tests; starts the backend and a production build, or 
 
 ### Testing Standards
 
-- **Backend**: 80%+ coverage enforced via `pyproject.toml`. Tests cover endpoints, services, config, and error handling. Uses pytest-asyncio (`asyncio_mode = "auto"`). Chemistry tests run the real engine and compare molecules, not SMILES text; `TestAccuracy` checks 3,000 PubChem and 1,128 ESOL names (about 20 s). The rate limiter is reset before every test.
+- **Backend**: 80%+ coverage enforced via `pyproject.toml`. Tests cover endpoints, services, config, and error handling. Uses pytest-asyncio (`asyncio_mode = "auto"`). Chemistry tests run the real engine and compare molecules, not SMILES text; The `TestAccuracy` classes check 3,000 PubChem and 1,128 ESOL names (about 20 s) and name 500 PubChem molecules (about 45 s). The rate limiter is reset before every test.
 - **Frontend**: 80%+ coverage enforced by `pnpm test:coverage` (thresholds in `vitest.config.mts`). Tests cover all form components, ResultCard, tabs, API client, and main page. Uses @testing-library/react and jsdom.
-- **Browser**: `frontend/e2e/` tests the name tab with Playwright, without mocks. Playwright's version is pinned.
+- **Browser**: `frontend/e2e/` tests the two working tabs with Playwright, without mocks. Playwright's version is pinned.
 - **ADR 0004** (`ADRs/0004-testing-strategy.md`) documents the full testing strategy.
 
 ## Architecture
@@ -77,8 +77,9 @@ pnpm test:e2e    # Browser tests; starts the backend and a production build, or 
 - **Entry point**: `backend/app/main.py`
 - **Routers**: `backend/app/routers/convert.py` - Three conversion endpoints
 - **Services**: `backend/app/services/` - Business logic (naming.py, ocsr.py). They return a response model or raise a `ConversionError` (errors.py), which carries the HTTP status, code and message
-- **Name engine**: `opsin.py` starts, times and restarts one child process, `opsin_worker.py`, which runs OPSIN (Java, through JPype) and RDKit (`structures.py`). Do not import RDKit in the web server: it can hang on large molecules. See ADR 0005
+- **Engines**: `engine.py` starts, times and restarts a child process, and `worker.py` is the other side. There are two: `opsin_worker.py` reads names with OPSIN (Java, through JPype) and RDKit (`structures.py`); `naming_worker.py` writes names with Orthonym and Openclatura. Each has its own version of OPSIN, so they cannot be merged. Do not import RDKit in the web server: it can hang on large molecules. See ADR 0005
 - **Everyday names**: `synonyms.py` looks them up in `app/data/synonyms.tsv.gz`. Do not edit that file: `scripts/build_synonyms.py` builds it from ChEBI, and `scripts/preferred_names.tsv` (names) and `scripts/corrected_structures.tsv` (entries) hold corrections. `opsin_worker.py` decides between OPSIN and the table. See ADR 0006
+- **Structure to name**: never show a name that `opsin_worker.py` has not read back as the same molecule. `naming.py` decides which name comes first. See ADR 0007
 - **Names**: before OPSIN, fix only the spacing. Changing the case makes OPSIN return wrong molecules
 - **Schemas**: `backend/app/models/schemas.py` - Pydantic request/response models
 - **Config**: `backend/app/core/config.py` - Environment-based settings via pydantic-settings
@@ -89,7 +90,7 @@ pnpm test:e2e    # Browser tests; starts the backend and a production build, or 
 ### Frontend (Next.js)
 - **Entry point**: `frontend/app/page.tsx` - Main tabbed interface
 - **Forms**: `frontend/components/forms/` - One form per conversion type (React Hook Form + Zod validation)
-- **Results**: `frontend/components/results/` - `ResultCard` (copy/download) and `StructureResult` (drawing, warnings, InChIKey, link to ChEBI)
+- **Results**: `frontend/components/results/` - `ResultCard` (copy/download), `StructureResult` (drawing, warnings, InChIKey, link to ChEBI) and `NameResult` (name and drawing)
 - **UI Components**: `frontend/components/ui/` - shadcn/ui base components (Tailwind Merge, CVA, Lucide React icons)
 - **API Client**: `frontend/lib/api.ts` - API client with `ApiError` class
 - **Path alias**: `@/*` maps to project root
@@ -97,7 +98,7 @@ pnpm test:e2e    # Browser tests; starts the backend and a production build, or 
 
 ### API Endpoints
 - `POST /api/name-to-structure` - Chemical name → SMILES, InChIKey, SVG drawing and warnings. 422 if the name has no result or several, 503 if the engine is down
-- `POST /api/structure-to-name` - SMILES → chemical name (501 for now)
+- `POST /api/structure-to-name` - SMILES → systematic name that was read back, with InChIKey and drawing. 422 if there is none, 503 if an engine is down
 - `POST /api/image-to-structure` - Image → structure (501 for now)
 - `GET /health` - Health check
 
@@ -138,7 +139,7 @@ Unhandled exceptions return the same fields without the `detail` wrapper. Valida
 ## Key Configuration Files
 
 - `chemvision/Makefile` - Development commands
-- `chemvision/ADRs/` - Architecture Decision Records (0001–0006)
+- `chemvision/ADRs/` - Architecture Decision Records (0001–0007)
 - `chemvision/ops/docker-compose.yml` - Local development setup
 - `.github/workflows/ci.yml` - CI pipeline definition
 - `.github/workflows/security.yml` - Security scans

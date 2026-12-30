@@ -7,12 +7,12 @@
 
 > Web application for molecular structure recognition and chemical nomenclature conversion
 
-**Status: early version.** Name → Structure works for systematic (IUPAC) names, and for many everyday and trade names. The other two conversions return "not available yet" (HTTP 501). The [roadmap](docs/ROADMAP.md) lists what comes next.
+**Status: early version.** Name → Structure works for systematic (IUPAC) names, and for many everyday and trade names. Structure → Name gives systematic names that were checked. Image → Structure returns "not available yet" (HTTP 501). The [roadmap](docs/ROADMAP.md) lists what comes next.
 
 ## What it is for
 
 - **Name → Structure**: Convert a chemical name to a drawing, SMILES and InChIKey
-- **Structure → Name** (planned): Generate a chemical name from SMILES notation
+- **Structure → Name**: Get a systematic name for a SMILES, together with a drawing
 - **Image → Structure** (planned): Read a molecule from a picture
 - Copy or download the SMILES or the name
 
@@ -21,6 +21,8 @@
 [OPSIN](https://github.com/dan2097/opsin) reads the names. On 3,000 computer-generated names from PubChem, 97.9% gave exactly the right molecule, including its stereochemistry. 1.6% gave a different molecule without a warning, which is why every result comes with a drawing to check. The other 0.5% gave no result. The backend tests fail if fewer than 97% are exact.
 
 Names that people type are harder. OPSIN does not know everyday and trade names, such as aspirin, so we look those up in a table made from [ChEBI](https://www.ebi.ac.uk/chebi/). On the 1,128 names of the ESOL solubility set, 85% gave the right atoms and bonds (55% without the table). 12% gave no result, and 2% gave a different molecule than ESOL does. Most of those are mistakes in ESOL. [ADR 0006](ADRs/0006-everyday-names.md) has the details.
+
+For **structure to name**, [Orthonym](https://pypi.org/project/orthonym/) and [Openclatura](https://pypi.org/project/openclatura/) write the names, and OPSIN reads them back. You only see a name if that gives exactly the same molecule. 98.1% of 4,000 molecules from PubChem got such a name; for the others, the app says that it has none. The name is not always the one that IUPAC prefers. [ADR 0007](ADRs/0007-structure-to-name.md) has the details.
 
 ## Quick Start
 
@@ -43,6 +45,7 @@ make dev
 ```bash
 cd backend
 uv sync --extra dev
+uv run orthonym --fetch-jars  # two Java programs (16 MB) that write names; Java itself comes with uv sync
 uv run uvicorn app.main:app --reload --port 8000
 ```
 
@@ -89,9 +92,18 @@ curl -X POST http://localhost:8000/api/structure-to-name \
   -H "Content-Type: application/json" \
   -d '{"smiles": "CC(C)CC"}'
 
-# Response for now (501):
-# {"detail": {"error_code": "NOT_IMPLEMENTED", "message": "...", "details": null, "correlation_id": "..."}}
+# Response, with the drawing shortened:
+# {"name": "2-methylbutane", "source": "tool", "smiles": "CCC(C)C", "inchikey": "QWTDNUCVQCZILF-UHFFFAOYSA-N", "svg": "<?xml ..."}
 ```
+
+If a structure has no result, the response is a 422 with one of these codes:
+
+| Code | Meaning |
+|---|---|
+| `INVALID_SMILES` | The input is not a valid SMILES, or more than one |
+| `NO_VERIFIED_NAME` | No name passed the check. Typical for radicals, metal compounds and structures with a `*` |
+| `STRUCTURE_TOO_LARGE` | The molecule has more than 500 atoms, not counting most hydrogen atoms |
+| `STRUCTURE_TOO_COMPLEX` | Drawing or checking took longer than 2 seconds |
 
 ### Image to Structure
 

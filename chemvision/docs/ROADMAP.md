@@ -1,6 +1,6 @@
 # ChemVision roadmap
 
-Written 2026-12-23, updated 2026-12-25 after session 3. This replaces the Phase 2 and Phase 3 lists in `chemvision/README.md`.
+Written 2026-12-23, updated 2026-12-30 after session 4. This replaces the Phase 2 and Phase 3 lists in `chemvision/README.md`.
 
 ## Goal
 
@@ -16,9 +16,11 @@ three conversions. What 1.0 gives us is a finished, trustworthy app and a base f
 
 ## Where the project stands
 
-- Name to structure works for systematic, everyday and trade names, with a drawing, an InChIKey and warnings. The other two tabs say that they are not available yet.
+- Name to structure works for systematic, everyday and trade names, with a drawing, an InChIKey and warnings.
+- Structure to name gives a systematic name that was read back as the same molecule, or says that it has none.
+- The image tab says that it is not available yet.
 - `make dev` works from a fresh clone. CI, the security scans and Dependabot are running.
-- The backend tests run the real engine. They compare molecules, and they repeat both name measurements below. Browser tests cover the name tab.
+- The backend tests run the real engine. They compare molecules, and they repeat the name measurements below (structure to name on 500 of the 4,000 molecules). Browser tests cover the two working tabs.
 - `structure2name/` is an unfinished 2021 Java stub. Its 7 test names are worth keeping.
 
 ## What the engines can do
@@ -33,8 +35,8 @@ repeat the ESOL and PubChem figures.
 |---|---|---|---|
 | Name to structure | OPSIN 2.10 | 97.9% exact on 3,000 PubChem names. About 1 ms each | Yes |
 | | with a table of names from ChEBI | Right atoms and bonds for 85% of the 1,128 ESOL names, everyday and trade names among them; 55% without the table | Yes |
-| Structure to name | our 450-line prototype, checked by OPSIN | 78% exact on 4,000 PubChem molecules; 1 wrong name in 3,119 before checking | As a fallback |
-| | Orthonym, Openclatura, NISPO | Authors claim 98 to 99.8%. **We have not run them** | Test first |
+| Structure to name | Orthonym and Openclatura, checked by OPSIN | A verified name for 98.1% of 4,000 PubChem molecules. Usually 0.15 s, sometimes several seconds | Yes |
+| | our 450-line prototype, checked by OPSIN | 78% of the same molecules | No longer used |
 | Image to structure | MolScribe | Right atoms and bonds for 87% of 168 familiar benchmark images and 68% of 250 from newer sources (exact: 82% and 64%). About 1.6 s and 1 GB of memory | As an assistant |
 
 Two limits shape the design:
@@ -80,13 +82,17 @@ You can stop after session 2, 4 or 7 and still have something complete. Prototyp
 
 **Left over:** a chemist has not checked the 624 names and 135 entries that an AI assistant decided one by one. About 850 structures are missing, such as cisplatin. A typing mistake gives no result ("Did you mean...?" would help).
 
-### 4. Structure to name
+### 4. Structure to name (done 2026-12-30)
 
-- **Compare first.** Run [Orthonym](https://pypi.org/project/orthonym/), [Openclatura](https://pypi.org/project/openclatura/) and [NISPO](https://pypi.org/project/nispo/) on the same molecules, each in its own environment, with OPSIN as the judge and our prototype as the baseline. This needs the owner's go-ahead (see "Needs the owner"). Without it, use the prototype.
-- Put the winner behind our own small interface, so it can be swapped. All three are under a year old on PyPI. Orthonym 1.2.1 pins older RDKit and JPype versions than session 2 uses; the OPSIN prototype also passes its 9 cases on those.
-- Show a name only if OPSIN reads it back as the same molecule. Label it "verified systematic name", not "the IUPAC name".
+- We compared Orthonym, Openclatura, NISPO and our prototype on 2,057 molecules. All three packages got a verified name for about 97%, the prototype for 74%. The real difference is how the names read: AI judges rated them without knowing the source. See [ADR 0007](../ADRs/0007-structure-to-name.md).
+- Two of them work together. Orthonym's name comes first when it is a preferred IUPAC name, otherwise Openclatura's.
+- They run in a second child process, because Orthonym needs an older OPSIN. The first process reads each name back with its own OPSIN.
+- A name that does not give exactly the same molecule is never shown. The label says "Verified systematic name".
+- The result has a drawing of the SMILES that was entered. Salts such as `CN.Cl` are called hydrochlorides.
 
-**Done when** all 7 JUnit molecules and the 50 textbook molecules get a verified name, a test proves that unverified names are never shown, and at least 78% of the saved PubChem sample gets a verified name (what the prototype reached). If a package wins, raise that bar to just below its measured score.
+**Result:** all 7 JUnit molecules and the 50 textbook molecules get a verified name, and so do 3,925 of the 4,000 PubChem molecules (98.1%). The test names 500 of them and fails below 98%. Another test offers wrong names, 18 kinds of them, and none gets through.
+
+**Left over:** no chemist has checked how good the names are. About 1 in 50 molecules gets no name, mostly radicals and metal compounds. The app does not show the everyday name of a structure (aspirin), although the ChEBI table has it.
 
 ### 5. Image to structure: the engine
 
@@ -109,7 +115,7 @@ You can stop after session 2, 4 or 7 and still have something complete. Prototyp
 
 - Publish an accuracy page: each number with its sample, size and date, and the command that reproduces it.
 - Remove `structure2name/`, `ml/` and `docs/spikes/`, once their test cases and samples live in the test data. Close or fix what is still open in `QA_BUG_REPORT.md`.
-- Include licence notices for OPSIN, its bundled libraries, the Java runtime, MolScribe and OpenNMT-py.
+- Include licence notices for OPSIN, its bundled libraries, Orthonym, centres (LGPL and GPL parts), Openclatura, the Java runtime, MolScribe and OpenNMT-py.
 
 **Done when** someone who has never seen the repo can start it and convert one example on each tab using only the README.
 
@@ -139,7 +145,6 @@ address, version and licence.
 
 ## Needs the owner
 
-- **Go-ahead to install and run Orthonym, Openclatura and NISPO** in an isolated environment (session 4). The permission check refused this in December. It also refused a comparison of nazuchem with OPSIN.
 - **GitHub settings:** turn on Dependabot alerts and private vulnerability reporting, and protect `master`. All three are off.
 - **Source of the isopentane figure** in the repo root. Its licence is not recorded, so it cannot go into a published test set yet.
 
