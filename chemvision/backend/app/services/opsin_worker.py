@@ -15,6 +15,12 @@ import jdk4py
 import jpype
 
 from app.services import worker
+from app.services.identity import (
+    has_unreadable_stereo,
+    in_one_style,
+    is_same_molecule,
+    without_hydrogen_atoms,
+)
 from app.services.stereo import (
     depends_on_sign,
     find_unshown_stereo,
@@ -27,10 +33,7 @@ from app.services.structures import (
     count_centers,
     describe,
     has_free_valence,
-    has_unreadable_stereo,
-    in_one_style,
     is_open_sugar,
-    is_same_molecule,
     is_same_substance,
 )
 from app.services.synonyms import Synonym, SynonymTable, Trust, normalize
@@ -177,7 +180,7 @@ def check_structure(smiles: str) -> dict[str, Any]:
 
 def prepare_for_naming(smiles: str) -> dict[str, Any]:
     """Check and draw a structure that needs a name, and add the "plain" SMILES to ask for it."""
-    reply = check_structure(smiles)
+    reply = check_structure(without_hydrogen_atoms(smiles))
     if reply["status"] != "ok":
         return reply
     if has_unreadable_stereo(smiles):

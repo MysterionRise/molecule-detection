@@ -8,9 +8,8 @@ import re
 from dataclasses import dataclass
 
 from rdkit import Chem, RDLogger
-from rdkit.Chem import rdCIPLabeler, rdMolDescriptors
+from rdkit.Chem import rdCIPLabeler
 from rdkit.Chem.Draw import rdMolDraw2D
-from rdkit.Chem.MolStandardize import rdMolStandardize
 
 # A plain chain takes about 0.3 s to draw at 500 atoms, 3 s at 1,000 and 23 s at 2,000. Proteins,
 # sugars and strands of DNA or RNA are slower: 1 to 4 s at 430 to 500 atoms, so some of them are over
@@ -37,27 +36,6 @@ _OPEN_SUGARS = [
     Chem.MolFromSmarts("O=[CH]!@[CH2,CH]!@[CH]([OH])!@[CH]([OH])!@[#6]"),  # like glucose
     Chem.MolFromSmarts("[OH][CH2]!@C(=O)!@[CH]([OH])!@[CH]([OH])!@[#6]"),  # like fructose
 ]
-
-# Bring atoms and bonds that people draw in several ways into one of them. RDKit has a longer list of its
-# own, but some of its rules also remove the E or Z of a double bond
-_STYLES = {
-    "nitro": "[N,P,As,Sb;X3:1](=[O,S,Se,Te:2])=[O,S,Se,Te:3]>>[*+1:1]([*-1:2])=[*:3]",
-    "sulfone": "[S+2:1]([O-:2])([O-:3])>>[S+0:1](=[O-0:2])(=[O-0:3])",
-    "sulfoxide": "[!O:1][S,Se;+1;D3:2]([O-:3])[!O:4]>>[*:1][*+0:2](=[O-0:3])[*:4]",
-    "phosphate": "[P+;D4:1][O,S,Se,Te;-1:2]>>[*+0:1]=[*+0:2]",
-    "pyridine oxide": "[nH0+0:1]=[OH0+0:2]>>[n+:1][O-:2]",
-    "azide": "[*:1][N:2]=[N:3]#[N:4]>>[*:1][N:2]=[N+:3]=[N-:4]",
-    "azide with a triple bond": "[*:1][N-:2][N+:3]#[N:4]>>[*:1][N+0:2]=[N+:3]=[N-:4]",
-    "diazo": "[*:1]=[N:2]#[N:3]>>[*:1]=[N+:2]=[N-:3]",
-    "diazo with a triple bond": "[#6-:1][N+:2]#[N:3]>>[#6+0:1]=[N+:2]=[N-:3]",
-    "ion of a thioacid": "[S,Se;-1:1][C,P,S:2]=[O;+0:3]>>[*+0:1]=[*:2][O-:3]",
-}
-_ONE_STYLE = rdMolStandardize.NormalizerFromData(
-    "".join(f"{name}\t{rule}\n" for name, rule in _STYLES.items()),
-    rdMolStandardize.CleanupParameters(),
-)
-_SAME_PIECES = {"[HH]": "[H][H]", "[C]=O": "[C-]#[O+]"}
-_HALIDES = {"[F-]": "F", "[Cl-]": "Cl", "[Br-]": "Br", "[I-]": "I"}
 
 RDLogger.DisableLog("rdApp.*")  # type: ignore[attr-defined]
 
@@ -93,125 +71,6 @@ def describe(smiles: str) -> Structure:
         inchikey=Chem.MolToInchiKey(molecule) or None,  # type: ignore[no-untyped-call]
         svg=_draw(molecule),
     )
-
-
-def is_same_molecule(first: str, second: str) -> bool:
-    """Find out if two SMILES describe exactly the same molecule.
-
-    Charges, isotopes, the arrangement in space and the place of every hydrogen atom have to be the
-    same. The only thing that does not count is the style of drawing: see in_one_style.
-    """
-    style = in_one_style(first)
-    return style is not None and style == in_one_style(second)
-
-
-def in_one_style(smiles: str) -> str | None:
-    """Write a molecule so that the style of drawing makes no difference, as in S=O and [S+][O-].
-
-    Returns None if the SMILES is not valid.
-    """
-    molecule = Chem.MolFromSmiles(smiles)
-    if molecule is None:
-        return None
-    for atom in molecule.GetAtoms():
-        if atom.GetAtomicNum():  # on a "*", the number says which open end it is
-            atom.SetAtomMapNum(0)
-    molecule = _ONE_STYLE.normalize(molecule)
-    _clear_fixed_nitrogens(molecule)
-    # Writing it once is not always enough: the text can change when it is read again
-    canonical: str = Chem.CanonSmiles(Chem.MolToSmiles(molecule))  # type: ignore[no-untyped-call]
-
-    pieces = [_SAME_PIECES.get(piece, piece) for piece in canonical.split(".")]
-    for halide, acid in _HALIDES.items():  # HCl as [H+].[Cl-]
-        while "[H+]" in pieces and halide in pieces:
-            pieces.remove("[H+]")
-            pieces[pieces.index(halide)] = acid
-    return ".".join(sorted(pieces))
-
-
-def _clear_fixed_nitrogens(molecule: Chem.Mol) -> None:
-    """Remove the @ of nitrogen atoms if another atom already says which way they point."""
-    for atom in molecule.GetAtoms():
-        is_neutral_nitrogen = atom.GetAtomicNum() == 7 and not atom.GetFormalCharge()
-        if is_neutral_nitrogen and atom.GetChiralTag() and _is_held_in_place(atom):
-            atom.SetChiralTag(Chem.ChiralType.CHI_UNSPECIFIED)
-
-
-def _is_held_in_place(nitrogen: Chem.Atom) -> bool:
-    """Find out if a nitrogen atom is in a small cage with a marked atom at the other end, as in quinine.
-
-    Three chains connect the two ends. Both ends have to point outwards, so one mark says it all.
-    """
-    molecule = nitrogen.GetOwningMol()
-    rings = [set(ring) for ring in molecule.GetRingInfo().AtomRings() if len(ring) <= 8]
-    for other in molecule.GetAtoms():
-        ends = {nitrogen.GetIdx(), other.GetIdx()}
-        cage = set().union(*(ring for ring in rings if ends <= ring))
-        if (
-            other.GetAtomicNum() != 7
-            and other.GetChiralTag()
-            and not molecule.GetBondBetweenAtoms(*ends)
-            and all(
-                sum(neighbor.GetIdx() in cage for neighbor in end.GetNeighbors()) == 3
-                for end in (nitrogen, other)
-            )
-        ):
-            return True
-    return False
-
-
-def has_unreadable_stereo(smiles: str) -> bool:
-    """Find out if RDKit ignores a part of what a valid SMILES says about the arrangement in space."""
-    parameters = Chem.SmilesParserParams()
-    parameters.sanitize = False  # type: ignore[assignment]
-    parameters.removeHs = False  # type: ignore[assignment]
-    molecule = Chem.MolFromSmiles(smiles, parameters)
-    # The two ends of C=C=C can be arranged like the four corners of a carbon atom, and the two ends
-    # of C=C=C=C like those of one double bond
-    inner = {atom.GetIdx() for atom in molecule.GetAtoms() if _is_between_double_bonds(atom)}
-    if any(molecule.GetAtomWithIdx(index).GetChiralTag() for index in inner):
-        return True
-    for bond in molecule.GetBonds():
-        middle = {bond.GetBeginAtomIdx(), bond.GetEndAtomIdx()}
-        if middle <= inner:
-            ends = [
-                neighbor
-                for index in middle
-                for neighbor in molecule.GetAtomWithIdx(index).GetNeighbors()
-                if neighbor.GetIdx() not in middle
-            ]
-            if all(any(b.GetBondDir() for b in end.GetBonds()) for end in ends):
-                return True
-
-    # In a cage, a nitrogen atom on a benzene ring cannot flip, as in Tröger's base. RDKit thinks it can
-    marked = {atom.GetIdx() for atom in molecule.GetAtoms() if atom.GetChiralTag()}
-    Chem.SanitizeMol(molecule)
-    corners: list[int] = []
-    rdMolDescriptors.CalcNumBridgeheadAtoms(molecule, corners)  # type: ignore[arg-type]
-    for index in marked.intersection(corners):
-        atom = molecule.GetAtomWithIdx(index)
-        if atom.GetAtomicNum() == 7 and not (atom.GetChiralTag() or _is_held_in_place(atom)):
-            return True
-
-    # RDKit's newer method knows a few more cases, such as 4-methylcyclohexylidene
-    known = _count_arranged(Chem.MolFromSmiles(smiles))
-    Chem.SetUseLegacyStereoPerception(False)
-    try:
-        molecule = Chem.MolFromSmiles(smiles)
-        _clear_fixed_nitrogens(molecule)
-        return _count_arranged(Chem.MolFromSmiles(Chem.MolToSmiles(molecule))) > known
-    finally:
-        Chem.SetUseLegacyStereoPerception(True)
-
-
-def _count_arranged(molecule: Chem.Mol) -> int:
-    """Count the atoms and double bonds whose arrangement in space is known."""
-    atoms = sum(bool(atom.GetChiralTag()) for atom in molecule.GetAtoms())
-    return atoms + sum(bond.GetStereo() > Chem.BondStereo.STEREOANY for bond in molecule.GetBonds())
-
-
-def _is_between_double_bonds(atom: Chem.Atom) -> bool:
-    return [bond.GetBondType() for bond in atom.GetBonds()] == [Chem.BondType.DOUBLE] * 2
 
 
 def is_same_skeleton(first: str, second: str) -> bool:
@@ -260,7 +119,7 @@ def _is_unfinished_salt(smiles: str) -> bool:
         return False
     molecule = Chem.MolFromSmiles(smiles)
     return Chem.GetFormalCharge(molecule) != 0 or any(
-        _is_metal(atom) and not (atom.GetFormalCharge() or atom.GetDegree() or atom.GetTotalNumHs())
+        is_metal(atom) and not (atom.GetFormalCharge() or atom.GetDegree() or atom.GetTotalNumHs())
         for atom in molecule.GetAtoms()
     )
 
@@ -294,7 +153,7 @@ def _pieces_around_metals(smiles: str) -> list[str] | None:
             piece.SetNumExplicitHs(atom.GetTotalNumHs())
         pieces.AddAtom(piece)
     for bond in molecule.GetBonds():
-        if not (_is_metal(bond.GetBeginAtom()) or _is_metal(bond.GetEndAtom())):
+        if not (is_metal(bond.GetBeginAtom()) or is_metal(bond.GetEndAtom())):
             pieces.AddBond(bond.GetBeginAtomIdx(), bond.GetEndAtomIdx(), Chem.BondType.SINGLE)
     # The hydrogen atoms on carbon tell a double bond from a single one
     return sorted(
@@ -306,10 +165,10 @@ def _pieces_around_metals(smiles: str) -> list[str] | None:
 
 def _has_metal(smiles: str) -> bool:
     molecule = Chem.MolFromSmiles(smiles)
-    return molecule is not None and any(_is_metal(atom) for atom in molecule.GetAtoms())
+    return molecule is not None and any(is_metal(atom) for atom in molecule.GetAtoms())
 
 
-def _is_metal(atom: Chem.Atom) -> bool:
+def is_metal(atom: Chem.Atom) -> bool:
     return atom.GetAtomicNum() not in _NON_METALS
 
 
@@ -346,7 +205,7 @@ def has_free_valence(smiles: str) -> bool:
     """Find out if an atom could still form a bond. Single atoms and metals do not count."""
     molecule = Chem.MolFromSmiles(smiles)
     return any(
-        atom.GetNumRadicalElectrons() and atom.GetDegree() and not _is_metal(atom)
+        atom.GetNumRadicalElectrons() and atom.GetDegree() and not is_metal(atom)
         for atom in molecule.GetAtoms()
     )
 

@@ -79,7 +79,7 @@ pnpm test:e2e    # Browser tests; starts the backend and a production build, or 
 - **Services**: `backend/app/services/` - Business logic (naming.py, ocsr.py). They return a response model or raise a `ConversionError` (errors.py), which carries the HTTP status, code and message
 - **Engines**: `engine.py` starts, times and restarts a child process, and `worker.py` is the other side. There are two: `opsin_worker.py` reads names with OPSIN (Java, through JPype) and RDKit (`structures.py`); `naming_worker.py` writes names with Orthonym and Openclatura. Each has its own version of OPSIN, so they cannot be merged. Do not import RDKit in the web server: it can hang on large molecules. See ADR 0005
 - **Everyday names**: `synonyms.py` looks them up in `app/data/synonyms.tsv.gz`. Do not edit that file: `scripts/build_synonyms.py` builds it from ChEBI, and `scripts/preferred_names.tsv` (names) and `scripts/corrected_structures.tsv` (entries) hold corrections. `opsin_worker.py` decides between OPSIN and the table. See ADR 0006
-- **Structure to name**: never show a name that `opsin_worker.py` has not read back as the same molecule. `naming.py` decides which name comes first. See ADR 0007
+- **Structure to name**: never show a name that `opsin_worker.py` has not read back as the same molecule. `identity.py` says what "the same" means, and `naming.py` decides which name comes first. See ADR 0007
 - **Names**: before OPSIN, fix only the spacing. Changing the case makes OPSIN return wrong molecules
 - **Schemas**: `backend/app/models/schemas.py` - Pydantic request/response models
 - **Config**: `backend/app/core/config.py` - Environment-based settings via pydantic-settings

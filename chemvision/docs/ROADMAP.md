@@ -90,9 +90,9 @@ You can stop after session 2, 4 or 7 and still have something complete. Prototyp
 - A name that does not give exactly the same molecule is never shown. The label says "Verified systematic name".
 - The result has a drawing of the SMILES that was entered. Salts such as `CN.Cl` are called hydrochlorides, and salts with water hydrates.
 
-**Result:** all 7 JUnit molecules and the 50 textbook molecules get a verified name, and so do 3,926 of the 4,000 PubChem molecules (98.2%). The test names 500 of them and fails below 98%. Another test offers wrong names, 18 kinds of them, and none gets through.
+**Result:** all 7 JUnit molecules and the 50 textbook molecules get a verified name, and so do 3,927 of the 4,000 PubChem molecules (98.2%). The test names 500 of them and fails below 98%. Another test offers wrong names, 18 kinds of them, and none gets through.
 
-**Left over:** no chemist has checked how good the names are. About 1 in 50 molecules gets no name, mostly radicals and metal compounds. The app does not show the everyday name of a structure (aspirin), although the ChEBI table has it.
+**Left over:** no chemist has checked how good the names are. AI judges found 89% of them good, 7% clumsy and 4% bad. About 1 in 50 molecules gets no name, mostly radicals and metal compounds, and large ones such as vancomycin that take too long. The app does not show the everyday name of a structure (aspirin), although the ChEBI table has it.
 
 ### 5. Image to structure: the engine
 

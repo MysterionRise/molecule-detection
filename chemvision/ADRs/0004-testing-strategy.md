@@ -63,7 +63,7 @@ We follow the testing pyramid with emphasis on:
 - `test_opsin_worker.py` - Which answer counts, OPSIN's or the table's
 - `test_synonyms.py` - The table of everyday names
 - `test_stereo.py` - Which names say more than SMILES can show
-- `test_structures.py` - Checking and drawing molecules
+- `test_structures.py` - Checking and drawing molecules, and loose comparisons. The exact one is in `test_structure_to_name.py`
 - `test_ocsr_service.py` - Image recognition service
 - `test_config.py` - Configuration validation
 

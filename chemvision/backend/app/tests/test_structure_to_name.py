@@ -21,7 +21,7 @@ from app.services.errors import (
     StructureTooComplexError,
     StructureTooLargeError,
 )
-from app.services.structures import is_same_molecule
+from app.services.identity import is_same_molecule
 
 DATA = Path(__file__).parent / "data"
 REPO_CASES = json.loads((DATA / "repo_cases.json").read_text())
@@ -86,6 +86,8 @@ class TestNames:
             # Only a base can form a hydrochloride
             ("c1ccccc1.Cl", "benzene\N{EM DASH}hydrogen chloride (1/1)"),
             ("C[N-][N+]#N", "azidomethane"),  # the same as CN=[N+]=[N-]
+            ("[Fe+3].[Cl-].[Cl-].[Cl-]", "iron(III) chloride"),  # the same as Cl[Fe](Cl)Cl
+            ("[Cu+2].[Cl-].[Cl-].O.O", "copper(II) chloride dihydrate"),
             ("[CH3:1][OH:2]", "methanol"),  # the numbers are only for reactions
             # The nitrogen atom can only point one way, so the name does not have to say which
             (
@@ -93,6 +95,12 @@ class TestNames:
                 "(R)-[(2S,4S,5R)-5-ethenyl-1-azabicyclo[2.2.2]octan-2-yl]"
                 "(6-methoxyquinolin-4-yl)methanol",
             ),
+            ("O[C@H]1C[N@]2CC[C@@H]1CC2.Cl", "(3R)-1-azabicyclo[2.2.2]octan-3-ol hydrochloride"),
+            # RDKit alone would turn these double bonds around when it removes the hydrogen atoms
+            ("[H]/C1=C(/[H])CCCCCC1", "(E)-cyclooctene"),
+            ("[H]/C1=C(\\[H])CCCCCC1", "(Z)-cyclooctene"),
+            ("[H:3]/C1=C(/C)CCCCCCCC1", "(1E)-1-methylcyclodec-1-ene"),
+            ("[H]/C(C)=C(/[H])C", "(2E)-but-2-ene"),
         ],
     )
     def test_names(self, smiles: str, name: str) -> None:
@@ -150,12 +158,28 @@ class TestInput:
             "C/C=C=C=C/C",
             "C[C@H]1CC/C(=C\\C(=O)O)CC1",
             "Cc1ccc2c(c1)C[N@]1C[N@@]2Cc2cc(C)ccc21",  # Tröger's base
+            "C1=C/CCCCC/1",
+            "F/C1=C(/F)CCCCC1",
         ],
     )
     def test_arrangement_that_rdkit_would_ignore(self, smiles: str) -> None:
         """The name would be the one of a molecule without that arrangement."""
         with pytest.raises(NoVerifiedNameError, match="cannot check"):
             naming.structure_to_name(smiles)
+
+    @pytest.mark.parametrize(
+        "smiles",
+        [
+            "C1=C\\CCCCC/1",
+            "F/C1=C(\\F)CCCCC1",
+            "C1=C/CCCC/1",
+            # The marks in the ring belong to the chains
+            "C/C=C/C1=C(/C=C/[C@H](C)O)COC1=O",
+        ],
+    )
+    def test_marks_that_say_nothing_new(self, smiles: str) -> None:
+        """In small rings, every double bond is Z."""
+        assert naming.structure_to_name(smiles).name
 
     def test_too_large(self) -> None:
         with pytest.raises(StructureTooLargeError):
@@ -296,17 +320,33 @@ class TestWhichNameComesFirst:
 
     def test_program_that_takes_too_long(self) -> None:
         """The name of the other program still counts."""
-        stopped = WorkerStoppedError()
-        assert proposals("CCO", fake_namer("C", stopped)) == ["C"]
-        assert proposals("CCO", fake_namer(stopped, "O", True)) == ["O"]
-        assert proposals("CCO", fake_namer(stopped, stopped)) == []
+        slow = WorkerStoppedError()
+        assert naming.structure_to_name("CCO", namer=fake_namer("ethanol", slow)).name == "ethanol"
+        assert naming.structure_to_name("CCO", namer=fake_namer(slow, "ethanol")).name == "ethanol"
+
+    def test_program_that_might_have_had_a_name(self) -> None:
+        """Without a correct name, say that it took too long, and do not start again for the salt."""
+        slow = WorkerStoppedError()
+        for namer in (fake_namer("wrong", slow), fake_namer(slow, NONE)):
+            with pytest.raises(StructureTooComplexError):
+                naming.structure_to_name("CCO", namer=namer)
+        both = Mock(ask=Mock(side_effect=slow))
+        with pytest.raises(StructureTooComplexError):
+            naming.structure_to_name("CN.Cl", namer=both)
+        assert both.ask.call_count == 2
 
     def test_program_that_is_busy(self) -> None:
         """A correct name of the other program counts. Without one, there may still be a name."""
         busy = EngineUnavailableError()
         assert naming.structure_to_name("CCO", namer=fake_namer("ethanol", busy)).name == "ethanol"
         assert naming.structure_to_name("CCO", namer=fake_namer(busy, "ethanol")).name == "ethanol"
-        for namer in (fake_namer("wrong", busy), fake_namer(busy, NONE), fake_namer(busy, busy)):
+        slow = WorkerStoppedError()
+        for namer in (
+            fake_namer("wrong", busy),
+            fake_namer(busy, NONE),
+            fake_namer(busy, slow),
+            fake_namer(slow, busy),
+        ):
             with pytest.raises(EngineUnavailableError):
                 naming.structure_to_name("CCO", namer=namer)
 
@@ -345,6 +385,9 @@ class TestSameMolecule:
             ("[HH]", "[H][H]"),
             ("[CH3:1][OH:2]", "CO"),
             ("C1C[N@]2CC[C@@H]1CC2", "C1CN2CCC1CC2"),
+            ("O[C@H]1C[N@]2CC[C@@H]1CC2.Cl", "O[C@H]1CN2CCC1CC2.Cl"),
+            ("Cl[Cu]Cl", "[Cu+2].[Cl-].[Cl-]"),
+            ("O[Bi](O)O", "[Bi+3].[OH-].[OH-].[OH-]"),
             ("O[C@H]1C[N@]2CC[C@@H]1CC2", "O[C@H]1CN2CCC1CC2"),
             # The nitrogen atom of quinine can only point one way
             ("C=C[C@H]1C[N@@]2CC[C@H]1C[C@H]2CO", "C=C[C@H]1CN2CC[C@H]1C[C@H]2CO"),
@@ -366,6 +409,8 @@ class TestSameMolecule:
             (r"CN(C)/[N+]([O-])=N/[O-]", "CN(C)[N+]([O-])=N[O-]"),
             (r"[O-]/C(C)=C/C=[N+](C)C", r"[O-]/C(C)=C\C=[N+](C)C"),
             ("C[N@]1C[C@H]1C", "C[N@@]1C[C@H]1C"),  # a small ring keeps the nitrogen in place
+            ("[Fe+2].[Cl-].[Cl-]", "Cl[Fe](Cl)Cl"),
+            ("C[Hg]Cl", "C[Hg+].[Cl-]"),  # the carbon atom shares its electrons
             ("CC1C[N@]2C[N@]1CC2", "CC1CN2CCN1C2"),  # no carbon atom says how this cage is built
             ("C[N@+](CC)(CCC)CCCC", "C[N+](CC)(CCC)CCCC"),
             ("CC(O)=S", "CC(=O)S"),

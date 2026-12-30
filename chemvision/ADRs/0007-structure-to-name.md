@@ -67,14 +67,17 @@ rejects it. Openclatura writes "hydrogen chloride trimethylazane". Our answer is
 this, a hydrate would be called "sodium acetate water water water".
 
 **The check is strict.** Charges, isotopes, stereochemistry and the place of every hydrogen atom have to be the same. Only the style of
-drawing does not count, such as `S=O` and `[S+][O-]`, or `Cl` and `[H+].[Cl-]`. `structures.py` has the list of these styles. We do not
+drawing does not count, such as `S=O` and `[S+][O-]`, or `Cl[Cu]Cl` and `[Cu+2].[Cl-].[Cl-]`. `identity.py` has the list of these styles. We do not
 use RDKit's own list, because some of its rules remove the E or Z of a double bond: names that left it out passed our check. A name
 also fails if OPSIN has doubts about it ("dichlorobenzene"), or if it says more than the SMILES does ("rac-"). The table of everyday
 names has no say, because it has mistakes.
 
 **We refuse what RDKit would skip without a word**, because the check cannot miss what it never sees. This is the arrangement of allenes
-(`CC=[C@]=CC`) and of a few rings and cages, and letters that are not ASCII at the ends of the text: RDKit reads `OC` followed by a
-Cyrillic С as methanol.
+(`CC=[C@]=CC`), of trans-cycloheptene and of a few other rings and cages, and letters that are not ASCII at the ends of the text: RDKit
+reads `OC` followed by a Cyrillic С as methanol. RDKit also turns some double bonds in rings around when a SMILES has explicit
+hydrogen atoms, as in `[H]/C1=C(/[H])CCCCCC1`. We write those marks anew. To test all this, we wrote 18,000 molecules in 196,000
+ways, and none was read as another molecule. For 76,000 SMILES from ChEBI, 99.4% gave the InChIKey that ChEBI has. In the others that we
+looked at, ChEBI contradicts itself.
 
 **Without a checked name, there is no answer**, only the error `NO_VERIFIED_NAME` (422). No setting turns the check off.
 
@@ -85,15 +88,16 @@ one IUPAC prefers. The drawing shows the molecule that was entered, so that a mi
 `1^1,2^1:2^4,3^1-terphenyl`. One process can only load one of them. This also means that no program checks itself.
 
 **Each program gets 5 seconds** (`NAMING_TIMEOUT_SECONDS`). If one takes longer or crashes, its process is replaced, and the name of
-the other one still counts.
+the other one still counts. If that one is no good, the answer is that it took too long (`STRUCTURE_TOO_COMPLEX`), because there may be a
+name. This happens to vancomycin.
 
 **We override three of Orthonym's pinned versions.** It asks for older versions of RDKit, JPype and lxml than we use. On the 2,057
 molecules, its preferred names were the same with ours for 2,055. For the other 2, it had a name instead of none.
 
 ## Alternatives considered
 
-- **Only Openclatura**: smaller and faster, and it verifies almost as many names. But we estimate that 74% of its names for all molecules are good, against 87% for the two together. Those numbers come from the same 200 molecules that led to the order above.
-- **Only Orthonym**: 82% good, but 15% bad, against 3% for the two together.
+- **Only Openclatura**: smaller and faster, and it verifies almost as many names. But we estimate from the ratings above that only 74% of its names for all molecules are good. For the two together, it is 89% (see below).
+- **Only Orthonym**: by the same estimate, 82% good, but 15% bad, against 4% for the two together.
 - **NISPO as a third**: it would add 2 of the 2,057 molecules (0.1%), with the least readable names.
 - **Our prototype**: it was the fallback in case the packages were no good. It is in the Git history.
 - **Neural models**: they write names that look right and are not. The one we tried gave other answers when the same SMILES was written in another order.
@@ -101,6 +105,7 @@ molecules, its preferred names were the same with ours for 2,055. For the other 
 ## Consequences
 
 - **98.2% of the 4,000 PubChem molecules get a verified name.** Most of the others are radicals, metal compounds, or contain unusual atoms. The test repeats every eighth molecule and fails below 98% (it had 494 of 500).
+- **89% of the names read well.** Two AI judges rated 150 names that the finished app gave to molecules that nobody had rated before. Of the 300 ratings, 268 were good, 21 clumsy and 11 bad. The bad ones mostly hide the main group of the molecule, such as an amide, in a prefix. No chemist has checked this.
 - Half of the molecules take less than 0.15 s and 99% less than 3 s. About 15 of the 4,000 made a program run into the time limit. The naming process uses 320 to 410 MB of memory, and the image grows by about 60 MB.
 - "Verified" is only as good as OPSIN. We repeated the check for 5,562 names with InChI instead of our own comparison, and all of them passed (12 of them only when HCl was drawn in the same way). With OPSIN 2.9.0 as the reader, one name gave a different molecule, so one of the two versions reads it wrongly.
 - OPSIN does not read most names with a lower-case r or s, which mark the middle of a symmetric molecule. So ribitol and similar molecules have no name. "cis" and "trans" work.

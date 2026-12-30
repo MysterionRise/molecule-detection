@@ -290,19 +290,20 @@ def _ask_both(smiles: str, namer: Engine) -> Iterator[list[str]]:
     """Ask both programs for a name, and yield the one that reads better first.
 
     Raises:
-        EngineUnavailableError: after yielding, if one of them was too busy to answer. Otherwise we
-            would say that there is no name, although there may be one.
+        EngineUnavailableError, WorkerStoppedError: after yielding, if one of them was busy or took too
+            long. Otherwise we would say that there is no name, although there may be one.
     """
     replies: dict[str, dict[str, Any]] = {}
-    busy = None
+    failure: Exception | None = None
     # The fast one first: Orthonym can run out of time, and then the next request has to wait
     for program in ("openclatura", "orthonym"):
         try:
             reply = namer.ask(program=program, smiles=smiles)
-        except WorkerStoppedError:
-            continue  # the other program may still have a name
+        except WorkerStoppedError as e:
+            failure = failure or e  # the other program may still have a name
+            continue
         except EngineUnavailableError as e:
-            busy = e
+            failure = e
             continue
         if reply["status"] == "ok":
             replies[program] = reply
@@ -317,8 +318,8 @@ def _ask_both(smiles: str, namer: Engine) -> Iterator[list[str]]:
         names.sort(key=_count_faults)
     if names:
         yield names
-    if busy:
-        raise busy
+    if failure:
+        raise failure
 
 
 def _count_faults(name: str) -> tuple[bool, int]:
