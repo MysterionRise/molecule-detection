@@ -162,6 +162,15 @@ class TestStructureToName:
             "inchikey": "RNTWWGNZUXGTAX-UHFFFAOYSA-N",
         }
 
+    def test_long_name_fits_into_the_other_endpoint(self, client: TestClient) -> None:
+        """Test with a chain of 40 amino acids."""
+        smiles = "N" + "[C@@H](C)C(=O)N" * 40 + "C"
+        there = client.post("/api/structure-to-name", json={"smiles": smiles}).json()
+        assert len(there["name"]) > 1000
+
+        back = client.post("/api/name-to-structure", json={"name": there["name"]}).json()
+        assert back["smiles"] == there["smiles"]
+
     @pytest.mark.parametrize(
         ("smiles", "error_code"),
         [

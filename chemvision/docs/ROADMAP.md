@@ -35,7 +35,7 @@ repeat the ESOL and PubChem figures.
 |---|---|---|---|
 | Name to structure | OPSIN 2.10 | 97.9% exact on 3,000 PubChem names. About 1 ms each | Yes |
 | | with a table of names from ChEBI | Right atoms and bonds for 85% of the 1,128 ESOL names, everyday and trade names among them; 55% without the table | Yes |
-| Structure to name | Orthonym and Openclatura, checked by OPSIN | A verified name for 98.1% of 4,000 PubChem molecules. Usually 0.15 s, sometimes several seconds | Yes |
+| Structure to name | Orthonym and Openclatura, checked by OPSIN | A verified name for 98.2% of 4,000 PubChem molecules. Usually 0.15 s, sometimes several seconds | Yes |
 | | our 450-line prototype, checked by OPSIN | 78% of the same molecules | No longer used |
 | Image to structure | MolScribe | Right atoms and bonds for 87% of 168 familiar benchmark images and 68% of 250 from newer sources (exact: 82% and 64%). About 1.6 s and 1 GB of memory | As an assistant |
 
@@ -85,12 +85,12 @@ You can stop after session 2, 4 or 7 and still have something complete. Prototyp
 ### 4. Structure to name (done 2026-12-30)
 
 - We compared Orthonym, Openclatura, NISPO and our prototype on 2,057 molecules. All three packages got a verified name for about 97%, the prototype for 74%. The real difference is how the names read: AI judges rated them without knowing the source. See [ADR 0007](../ADRs/0007-structure-to-name.md).
-- Two of them work together. Orthonym's name comes first when it is a preferred IUPAC name, otherwise Openclatura's.
+- Two of them work together. Orthonym's name comes first when it is a preferred IUPAC name, otherwise the one that reads better by a rule of thumb.
 - They run in a second child process, because Orthonym needs an older OPSIN. The first process reads each name back with its own OPSIN.
 - A name that does not give exactly the same molecule is never shown. The label says "Verified systematic name".
-- The result has a drawing of the SMILES that was entered. Salts such as `CN.Cl` are called hydrochlorides.
+- The result has a drawing of the SMILES that was entered. Salts such as `CN.Cl` are called hydrochlorides, and salts with water hydrates.
 
-**Result:** all 7 JUnit molecules and the 50 textbook molecules get a verified name, and so do 3,925 of the 4,000 PubChem molecules (98.1%). The test names 500 of them and fails below 98%. Another test offers wrong names, 18 kinds of them, and none gets through.
+**Result:** all 7 JUnit molecules and the 50 textbook molecules get a verified name, and so do 3,926 of the 4,000 PubChem molecules (98.2%). The test names 500 of them and fails below 98%. Another test offers wrong names, 18 kinds of them, and none gets through.
 
 **Left over:** no chemist has checked how good the names are. About 1 in 50 molecules gets no name, mostly radicals and metal compounds. The app does not show the everyday name of a structure (aspirin), although the ChEBI table has it.
 
@@ -139,7 +139,8 @@ Choose one, or stop. Both reuse the interface and the test cases.
 | OAuth, 1000 requests a minute, SLOs, job queues, tracing | There are no accounts, no users yet and one maintainer |
 | Comparison with commercial tools | Needs paid licences |
 
-If the app is ever hosted publicly, first deal with these: a rate limit on every route, upload limits at the proxy,
+If the app is ever hosted publicly, first deal with these: a rate limit on every route, a limit on how many
+slow conversions wait at the same time (they share 40 threads with everything else), upload limits at the proxy,
 a configurable API address, security headers, less user input in the logs, and a credit on the page for ChEBI, with its
 address, version and licence.
 

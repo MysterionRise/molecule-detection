@@ -15,6 +15,7 @@ from app.services import naming, naming_worker
 from app.services.engine import Engine, WorkerStoppedError
 from app.services.errors import (
     ConversionError,
+    EngineUnavailableError,
     InvalidSmilesError,
     NoVerifiedNameError,
     StructureTooComplexError,
@@ -47,6 +48,11 @@ def fake_namer(openclatura: Any = NONE, orthonym: Any = NONE, is_preferred: bool
     return Mock(ask=ask)
 
 
+def proposals(smiles: str, namer: Mock) -> list[str]:
+    """All the names that would be checked, in order."""
+    return [name for names in naming._propose_names(smiles, namer) for name in names]
+
+
 class TestNames:
     """What the two programs and the check give together."""
 
@@ -69,11 +75,24 @@ class TestNames:
             ("C[C@H](N)C(=O)O", "(2S)-2-aminopropanoic acid"),
             ("C/C=C\\C", "(2Z)-but-2-ene"),
             ("[13CH4]", "(13C)methane"),
-            ("C[S+]([O-])C", "dimethyl sulfoxide"),  # the same as CS(C)=O
+            ("C[S+]([O-])C", "(methanesulfinyl)methane"),  # the same as CS(C)=O
             ("[Na+].[Cl-]", "sodium chloride"),
             ("CN(C)C.Cl", "N,N-dimethylmethanamine hydrochloride"),
             ("NCCN.Cl.Cl", "ethane-1,2-diamine dihydrochloride"),
+            ("CN.[H+].[Cl-]", "methanamine hydrochloride"),  # the same as CN.Cl
             ("NCC(=O)O.O", "glycine\N{EM DASH}water (1/1)"),
+            ("CC(=O)[O-].[Na+].O.O.O", "sodium acetate trihydrate"),
+            ("CN.Cl.O", "methanamine hydrochloride monohydrate"),
+            # Only a base can form a hydrochloride
+            ("c1ccccc1.Cl", "benzene\N{EM DASH}hydrogen chloride (1/1)"),
+            ("C[N-][N+]#N", "azidomethane"),  # the same as CN=[N+]=[N-]
+            ("[CH3:1][OH:2]", "methanol"),  # the numbers are only for reactions
+            # The nitrogen atom can only point one way, so the name does not have to say which
+            (
+                "COc1ccc2nccc([C@@H](O)[C@@H]3C[C@@H]4CC[N@]3C[C@@H]4C=C)c2c1",
+                "(R)-[(2S,4S,5R)-5-ethenyl-1-azabicyclo[2.2.2]octan-2-yl]"
+                "(6-methoxyquinolin-4-yl)methanol",
+            ),
         ],
     )
     def test_names(self, smiles: str, name: str) -> None:
@@ -97,6 +116,45 @@ class TestInput:
     def test_more_or_less_than_one_smiles(self, smiles: str) -> None:
         """RDKit would ignore what follows the space, also if it says that this is a mixture."""
         with pytest.raises(InvalidSmilesError, match="one SMILES"):
+            naming.structure_to_name(smiles)
+
+    @pytest.mark.parametrize(
+        "smiles",
+        [
+            "OC\N{CYRILLIC CAPITAL LETTER ES}",  # would be methanol
+            "CCO\N{HORIZONTAL ELLIPSIS}",
+            "CC\N{EN DASH}O",
+            "CC\x00O",
+        ],
+    )
+    def test_characters_that_rdkit_would_ignore(self, smiles: str) -> None:
+        with pytest.raises(InvalidSmilesError, match="plain letters"):
+            naming.structure_to_name(smiles)
+
+    @pytest.mark.parametrize(
+        "smiles",
+        [
+            "\N{ZERO WIDTH NO-BREAK SPACE}CCO",
+            "CC\N{SOFT HYPHEN}O\N{ZERO WIDTH SPACE}",
+            "\N{LEFT DOUBLE QUOTATION MARK}CCO\N{RIGHT DOUBLE QUOTATION MARK}",
+            '" CCO"',
+        ],
+    )
+    def test_what_comes_along_with_copied_text(self, smiles: str) -> None:
+        assert naming.structure_to_name(smiles).name == "ethanol"
+
+    @pytest.mark.parametrize(
+        "smiles",
+        [
+            "CC=[C@]=CC",
+            "C/C=C=C=C/C",
+            "C[C@H]1CC/C(=C\\C(=O)O)CC1",
+            "Cc1ccc2c(c1)C[N@]1C[N@@]2Cc2cc(C)ccc21",  # Tröger's base
+        ],
+    )
+    def test_arrangement_that_rdkit_would_ignore(self, smiles: str) -> None:
+        """The name would be the one of a molecule without that arrangement."""
+        with pytest.raises(NoVerifiedNameError, match="cannot check"):
             naming.structure_to_name(smiles)
 
     def test_too_large(self) -> None:
@@ -156,27 +214,101 @@ class TestWhichNameComesFirst:
     @pytest.mark.parametrize(
         ("smiles", "is_preferred", "names"),
         [
-            ("CCO", True, ["O", "C"]),
-            ("CCO", False, ["C", "O"]),
-            ("CCO.O", False, ["O", "C"]),
-            ("CC(=O)[O-].[Na+]", False, ["C", "O"]),
-            ("CC(=O)[O-].[Na+]", True, ["O", "C"]),
-            ("CC[N+](=O)[O-].O", False, ["O", "C"]),  # the charges are inside one part
-            ("CN.Cl", True, ["O hydrochloride", "C hydrochloride"]),
-            ("Br.Br.CN", False, ["C dihydrobromide", "O dihydrobromide"]),
-            ("CN.Cl.O", False, ["O", "C"]),
-            ("Cl", False, ["C", "O"]),
+            # Openclatura's fake name is better here, because it ends with the more important group
+            ("CCO", False, ["C acid", "O"]),
+            ("CCO", True, ["O", "C acid"]),
+            ("CCO.O", False, ["O", "C acid"]),
+            ("CC(=O)[O-].[Na+]", False, ["C acid", "O"]),
+            ("CC(=O)[O-].[Na+]", True, ["O", "C acid"]),
+            ("Cl", False, ["C acid", "O"]),
         ],
     )
-    def test_order(self, smiles: str, is_preferred: bool, names: list[str]) -> None:
-        assert naming._propose_names(smiles, fake_namer("C", "O", is_preferred)) == names
+    def test_kind_of_molecule(self, smiles: str, is_preferred: bool, names: list[str]) -> None:
+        assert proposals(smiles, fake_namer("C acid", "O", is_preferred)) == names
+
+    @pytest.mark.parametrize(
+        ("smiles", "rest", "ending"),
+        [
+            ("CN.Cl", "CN", "hydrochloride"),
+            ("Br.Br.CN", "CN", "dihydrobromide"),
+            ("c1cc[nH]c1.I", "c1cc[nH]c1", "hydroiodide"),
+            ("C[15NH2].F", "C[15NH2]", "hydrofluoride"),
+            ("CN.Cl.O", "CN", "hydrochloride monohydrate"),
+            ("CC(=O)[O-].O.O.[Na+]", "CC(=O)[O-].[Na+]", "dihydrate"),
+            ("C[NH3+].O.[Cl-]", "C[NH3+].[Cl-]", "monohydrate"),
+            ("[NH3+]CC(=O)[O-].O", "[NH3+]CC(=O)[O-]", "monohydrate"),
+            (".".join(["O"] * 12 + ["[Cl-]", "[Na+]"]), "[Cl-].[Na+]", "dodecahydrate"),
+        ],
+    )
+    def test_salts(self, smiles: str, rest: str, ending: str) -> None:
+        assert naming._split_salt(smiles) == (rest, ending)
+        assert proposals(smiles, fake_namer("name")) == [f"name {ending}", "name"]
+
+    @pytest.mark.parametrize(
+        "smiles",
+        [
+            "CN",
+            "Cl",
+            "O.O",
+            "CCO.O",
+            "O.Cl",
+            "[Fe].Cl.Cl.Cl",
+            "[Zn].Cl",  # not every "n" is nitrogen
+            "C[SnH2]C.Cl",
+            "[Na].Cl",
+            "C[N+](C)(C)C.Cl",
+            "CN.CN.Cl",
+            "CN.Br.Cl",
+            "CN.Cl.Cl.Cl.Cl.Cl",
+            ".".join(["O"] * 13 + ["[Cl-]", "[Na+]"]),
+        ],
+    )
+    def test_what_is_not_such_a_salt(self, smiles: str) -> None:
+        assert naming._split_salt(smiles) is None
+
+    @pytest.mark.parametrize(
+        ("better", "worse"),
+        [
+            # The one that ends with the more important group
+            ("3-methyl-1-(pyrrolidin-1-yl)butan-1-one", "N-(3-methylbutanoyl)pyrrolidine"),
+            ("1-ethynylcyclohexyl carbamate", "1-(carbamoyloxy)-1-ethynylcyclohexane"),
+            ("(1S,3R)-3-aminocyclopentanecarboxylic acid", "(1S,3R)-1-carboxy-3-aminocyclopentane"),
+            ("2-(2-methylphenyl)ethane-1-thiol", "1-methyl-2-(2-sulfanylethyl)benzene"),
+            # The one without a sign of awkwardness, even if the other ends with a better group
+            ("4H-pyrido[1,2-a]pyrimidin-4-one", "1,5-diazabicyclo[4.4.0]deca-3,5-dien-2-one"),
+            ("N-methylbenzamide", "N-methylbenzene-1-carboxamide"),
+            ("4-(phenylsulfonyl)morpholine", "4-(1-phenyl-2-oxa-1λ6-thiaeth-1-en-1-yl)morpholine"),
+            ("2-acetamidopropanoic acid", "2-[(1-oxoethyl)amino]propanoic acid"),
+            ("dimethyl sulfoxide", "2-oxido-2-thiapropan-2-ium"),
+            ("N,N-dimethylmethanamine N-oxide", "[dimethyl(oxo)-λ5-azanyl]methane"),
+        ],
+    )
+    def test_name_that_reads_better(self, better: str, worse: str) -> None:
+        assert proposals("CCO", fake_namer(better, worse)) == [better, worse]
+        assert proposals("CCO", fake_namer(worse, better)) == [better, worse]
+
+    def test_equally_good_names(self) -> None:
+        """Orthonym's reads better more often."""
+        names = proposals("CCO", fake_namer("hydroxyethane", "methylmethanol"))
+        assert names == ["methylmethanol", "hydroxyethane"]
+        names = proposals("CCO", fake_namer("ethan-1-ol", "ethanol"))
+        assert names == ["ethanol", "ethan-1-ol"]
 
     def test_program_that_takes_too_long(self) -> None:
         """The name of the other program still counts."""
         stopped = WorkerStoppedError()
-        assert naming._propose_names("CCO", fake_namer("C", stopped)) == ["C"]
-        assert naming._propose_names("CCO", fake_namer(stopped, "O", True)) == ["O"]
-        assert naming._propose_names("CCO", fake_namer(stopped, stopped)) == []
+        assert proposals("CCO", fake_namer("C", stopped)) == ["C"]
+        assert proposals("CCO", fake_namer(stopped, "O", True)) == ["O"]
+        assert proposals("CCO", fake_namer(stopped, stopped)) == []
+
+    def test_program_that_is_busy(self) -> None:
+        """A correct name of the other program counts. Without one, there may still be a name."""
+        busy = EngineUnavailableError()
+        assert naming.structure_to_name("CCO", namer=fake_namer("ethanol", busy)).name == "ethanol"
+        assert naming.structure_to_name("CCO", namer=fake_namer(busy, "ethanol")).name == "ethanol"
+        for namer in (fake_namer("wrong", busy), fake_namer(busy, NONE), fake_namer(busy, busy)):
+            with pytest.raises(EngineUnavailableError):
+                naming.structure_to_name("CCO", namer=namer)
 
     def test_drawing_that_takes_too_long(self) -> None:
         with pytest.raises(StructureTooComplexError):
@@ -204,6 +336,18 @@ class TestSameMolecule:
             ("C[S@+]([O-])c1ccccc1", "C[S@](=O)c1ccccc1"),
             ("C1=CC=CC=C1O", "Oc1ccccc1"),
             ("CN(=O)=O", "C[N+](=O)[O-]"),
+            ("C[Se+](C)[O-]", "C[Se](C)=O"),
+            ("C[P+](C)(C)[O-]", "CP(C)(C)=O"),
+            ("C[N-][N+]#N", "CN=[N+]=[N-]"),
+            ("COC(=O)[CH-][N+]#N", "COC(=O)C=[N+]=[N-]"),
+            ("CC(=O)[S-]", "CC([O-])=S"),
+            ("CN.Cl.Cl", "CN.[H+].[H+].[Cl-].[Cl-]"),
+            ("[HH]", "[H][H]"),
+            ("[CH3:1][OH:2]", "CO"),
+            ("C1C[N@]2CC[C@@H]1CC2", "C1CN2CCC1CC2"),
+            ("O[C@H]1C[N@]2CC[C@@H]1CC2", "O[C@H]1CN2CCC1CC2"),
+            # The nitrogen atom of quinine can only point one way
+            ("C=C[C@H]1C[N@@]2CC[C@H]1C[C@H]2CO", "C=C[C@H]1CN2CC[C@H]1C[C@H]2CO"),
         ],
     )
     def test_same(self, first: str, second: str) -> None:
@@ -217,6 +361,17 @@ class TestSameMolecule:
             ("NCC(=O)O", "[NH3+]CC(=O)[O-]"),
             ("CC(=O)O", "CC(=O)[O-]"),
             ("CCO", "CC[18OH]"),
+            # The double bond is part of a chain of charges, which RDKit's own rules redraw
+            (r"CN(C)/[N+]([O-])=N/[O-]", r"CN(C)/[N+]([O-])=N\[O-]"),
+            (r"CN(C)/[N+]([O-])=N/[O-]", "CN(C)[N+]([O-])=N[O-]"),
+            (r"[O-]/C(C)=C/C=[N+](C)C", r"[O-]/C(C)=C\C=[N+](C)C"),
+            ("C[N@]1C[C@H]1C", "C[N@@]1C[C@H]1C"),  # a small ring keeps the nitrogen in place
+            ("CC1C[N@]2C[N@]1CC2", "CC1CN2CCN1C2"),  # no carbon atom says how this cage is built
+            ("C[N@+](CC)(CCC)CCCC", "C[N+](CC)(CCC)CCCC"),
+            ("CC(O)=S", "CC(=O)S"),
+            ("CN.[H+].[Cl-]", "C[NH3+].[Cl-]"),
+            ("CN.[H+].[Cl-]", "CN.[Cl-]"),
+            ("[*:1]C", "[*:2]C"),
             ("CCO", "not a molecule"),
             ("not a molecule", "not a molecule"),
         ],

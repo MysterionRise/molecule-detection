@@ -27,6 +27,8 @@ from app.services.structures import (
     count_centers,
     describe,
     has_free_valence,
+    has_unreadable_stereo,
+    in_one_style,
     is_open_sugar,
     is_same_molecule,
     is_same_substance,
@@ -173,6 +175,16 @@ def check_structure(smiles: str) -> dict[str, Any]:
         return {"status": "too_large"}
 
 
+def prepare_for_naming(smiles: str) -> dict[str, Any]:
+    """Check and draw a structure that needs a name, and add the "plain" SMILES to ask for it."""
+    reply = check_structure(smiles)
+    if reply["status"] != "ok":
+        return reply
+    if has_unreadable_stereo(smiles):
+        return {"status": "unreadable_stereo"}
+    return {**reply, "plain": in_one_style(reply["smiles"])}
+
+
 def find_correct_name(opsin: Any, smiles: str, names: Iterable[str]) -> dict[str, Any]:
     """Return the first name that OPSIN reads as exactly this molecule.
 
@@ -220,7 +232,7 @@ def answer(opsin: Any, table: SynonymTable, request: dict[str, Any]) -> dict[str
         case {"smiles": smiles, "names": names}:
             return find_correct_name(opsin, smiles, names)
         case _:
-            return check_structure(request["smiles"])
+            return prepare_for_naming(request["smiles"])
 
 
 def start() -> worker.Answer:

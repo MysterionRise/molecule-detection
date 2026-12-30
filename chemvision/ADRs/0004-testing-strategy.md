@@ -138,7 +138,7 @@ that the drawing really appears, the keyboard, the clipboard, and that nothing i
 make test-e2e
 ```
 
-They cover the name tab. The other tabs follow when they work.
+They cover the two tabs that work. The image tab follows.
 
 ### Testing Tools
 
@@ -159,6 +159,7 @@ backend/app/tests/
 ├── test_health.py           # Health endpoint
 ├── test_convert_endpoints.py # API endpoints
 ├── test_naming_service.py   # Naming service unit tests
+├── test_structure_to_name.py # Structure to name, with the real engines
 ├── test_synonyms.py         # Table of everyday names
 ├── test_ocsr_service.py     # OCSR service unit tests
 ├── test_config.py           # Configuration tests
@@ -177,7 +178,8 @@ frontend/tests/
     └── Tabs.test.tsx
 
 frontend/e2e/
-└── name-to-structure.spec.ts # Browser tests
+├── name-to-structure.spec.ts # Browser tests, one file for each tab
+└── structure-to-name.spec.ts
 ```
 
 ### CI Integration

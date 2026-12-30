@@ -49,7 +49,7 @@ class NameToStructureRequest(BaseModel):
     name: str = Field(
         description="Chemical name",
         min_length=1,
-        max_length=1000,
+        max_length=5000,  # Structure to Name gives names of up to about 2,000 characters
         examples=["isopentane", "3,4-dimethylhexane"],
     )
 

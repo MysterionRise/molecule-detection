@@ -13,7 +13,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
-from app.services.engine import Engine, WorkerStoppedError
+from app.services.engine import Engine, Queue, WorkerStoppedError
 from app.services.errors import EngineUnavailableError
 
 FAKE_WORKER = """
@@ -37,6 +37,13 @@ for line in sys.stdin:
 """
 
 EngineFactory = Callable[..., Engine]
+
+
+def wait_until_waiting(queue: Queue, number: int) -> None:
+    deadline = time.monotonic() + 5
+    while len(queue._waiting) < number:
+        assert time.monotonic() < deadline, "This took too long"
+        time.sleep(0.001)
 
 
 @pytest.fixture
@@ -180,6 +187,40 @@ def test_parallel_calls_get_their_own_answers(make_engine: EngineFactory) -> Non
     with ThreadPoolExecutor(16) as pool:
         replies = pool.map(lambda name: engine.ask(name=name), names)
         assert [reply["name"] for reply in replies] == names
+
+
+def test_the_longest_wait_comes_first() -> None:
+    """Otherwise a conversion that asks twice in a row can keep the others waiting."""
+    queue = Queue()
+    order: list[int] = []
+
+    def take_a_turn(number: int) -> None:
+        with queue.turn():
+            order.append(number)
+
+    with ThreadPoolExecutor(20) as pool:
+        with queue.turn():
+            for number in range(20):
+                pool.submit(take_a_turn, number)
+                wait_until_waiting(queue, number + 1)
+    assert order == list(range(20))
+
+
+def test_whoever_gave_up_gets_no_turn() -> None:
+    queue = Queue()
+    with queue.turn():
+        with pytest.raises(TimeoutError), queue.turn(timeout=0.01):
+            pass
+    with queue.turn(timeout=0):
+        pass
+
+
+def test_turn_ends_after_an_error() -> None:
+    queue = Queue()
+    with pytest.raises(ValueError, match="mistake"), queue.turn():
+        raise ValueError("mistake")
+    with queue.turn(timeout=0):
+        pass
 
 
 def test_stop_can_be_repeated_and_undone(make_engine: EngineFactory) -> None:

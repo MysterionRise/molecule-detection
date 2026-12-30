@@ -49,7 +49,7 @@ class TestGlobalExceptionHandler:
 class TestInvalidRequests:
     """Tests for requests that do not fit the schema."""
 
-    @pytest.mark.parametrize("name", ['"\\ud800"', "NaN", "null", "5", '""', f'"{"a" * 1001}"'])
+    @pytest.mark.parametrize("name", ['"\\ud800"', "NaN", "null", "5", '""', f'"{"a" * 5001}"'])
     def test_problem_is_explained_without_repeating_the_input(
         self, client: TestClient, name: str
     ) -> None:

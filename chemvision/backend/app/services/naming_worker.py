@@ -24,6 +24,7 @@ _ORTHONYM_SETTINGS = {
     # Leave no files behind. They would save no time either
     "ORTHONYM_LEXICON_CACHE": "off",
     "ORTHONYM_JVM_CDS": "off",
+    "JAVA_TOOL_OPTIONS": "-XX:+ErrorFileToStderr",  # the report after a crash
 }
 
 

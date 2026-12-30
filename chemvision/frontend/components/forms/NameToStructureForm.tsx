@@ -13,7 +13,7 @@ import { apiClient, ApiError, type StructureResponse } from '@/lib/api'
 import { Loader2 } from 'lucide-react'
 
 const formSchema = z.object({
-  name: z.string().min(1, 'Please enter a chemical name').max(1000, 'Name is too long'),
+  name: z.string().min(1, 'Please enter a chemical name').max(5000, 'Name is too long'),
 })
 
 type FormData = z.infer<typeof formSchema>

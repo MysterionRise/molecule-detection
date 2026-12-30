@@ -1,6 +1,8 @@
 """Conversion between chemical names and structures."""
 
 import re
+import unicodedata
+from collections.abc import Iterator
 from typing import Any
 
 from app.core.config import settings
@@ -8,6 +10,7 @@ from app.models.schemas import NameResponse, StructureResponse, SynonymMatch
 from app.services.engine import Engine, WorkerStoppedError
 from app.services.errors import (
     AmbiguousNameError,
+    EngineUnavailableError,
     InvalidSmilesError,
     InvalidStructureError,
     NameNotRecognizedError,
@@ -38,8 +41,45 @@ _PAIRED_ELEMENTS = {
     "[I]": "diiodine",
 }
 
-_HYDROHALIDES = {"Cl": "hydrochloride", "Br": "hydrobromide", "I": "hydroiodide"}
-_MULTIPLES = {1: "", 2: "di", 3: "tri", 4: "tetra"}
+_QUOTATION_MARKS = "\"'\N{LEFT DOUBLE QUOTATION MARK}\N{RIGHT DOUBLE QUOTATION MARK}"
+
+_HYDROHALIDES = {
+    "F": "hydrofluoride",
+    "Cl": "hydrochloride",
+    "Br": "hydrobromide",
+    "I": "hydroiodide",
+}
+_MULTIPLES = "mono di tri tetra penta hexa hepta octa nona deca undeca dodeca".split()
+
+_CHARGE = re.compile(r"([+-])(\d*)\]")
+# Inside of brackets, a second letter would make it another element, such as [Na+]
+_NITROGEN = re.compile(r"\[\d*[Nn](?![a-z])|[Nn](?![^\[]*\])")
+
+# A name should end with the most important group of the molecule. IUPAC ranks them like this (P-41)
+_PRINCIPAL_GROUPS = [
+    re.compile(rf"(?:{ending})(?![^ —])")  # at the end of a word
+    for ending in (
+        "acid",
+        "(?<!hydr)ate",  # esters and salts, but not "monohydrate"
+        "yl (?:fluoride|chloride|bromide|iodide)",
+        "amide|anilide|hydrazide|urea|guanidine",
+        "nitrile",
+        "al|aldehyde",
+        "one",
+        "(?<!thi)ol",
+        "thiol",
+        "amine|aniline",
+        "imine",
+    )
+]
+
+# Signs of an awkward name. In order: "tricyclo[...]" for a common ring system, "benzene-1-carboxamide"
+# for a benzamide, "2-oxa-1λ6-thiaethenyl" for a sulfonyl group, "oxo-λ5-azanyl" for an N-oxide, and
+# "(1-oxoethyl)amino" for acetamido
+_AWKWARD = re.compile(
+    r"cyclo\[|benzene-1-carbox(?:amide|yl)|(?:oxa|thia|aza|phospha)(?:meth|eth|prop|but)|λ5-azanyl"
+    r"|1-oxo[a-z]+yl[)\]}]*amino"
+)
 
 
 def clean_name(name: str) -> str:
@@ -189,71 +229,132 @@ def _explain(smiles: str, engine_warnings: list[list[str]]) -> list[str]:
 
 
 def structure_to_name(smiles: str, reader: Engine = reader, namer: Engine = namer) -> NameResponse:
-    """Find a systematic name for a SMILES. Blocks for up to about 15 seconds.
+    """Find a systematic name for a SMILES.
 
     Two programs propose names. Only a name that OPSIN reads as exactly the same molecule counts.
+    This blocks, usually for less than a second. It can take 30 seconds for a slow molecule, and
+    longer if other requests are waiting.
 
     Raises:
         ConversionError: if there is no result; the subclass says why.
     """
-    if len(smiles.split()) != 1:
-        raise InvalidSmilesError("Enter one SMILES, without spaces or line breaks inside.")
+    smiles = _clean_smiles(smiles)
     try:
-        structure = reader.ask(smiles=smiles.strip())
+        structure = reader.ask(smiles=smiles)
         match structure.pop("status"):
             case "invalid":
                 raise InvalidSmilesError()
             case "too_large":
                 raise StructureTooLargeError()
+            case "unreadable_stereo":
+                raise NoVerifiedNameError(
+                    "This SMILES describes an arrangement in space that we cannot check, so we would "
+                    "miss it in the name. Without the marks @, / and \\ you can get a name for the "
+                    "molecule in general."
+                )
 
-        names = _propose_names(structure["smiles"], namer)
-        check = reader.ask(smiles=structure["smiles"], names=names)
+        plain = structure.pop("plain")
+        for names in _propose_names(plain, namer):
+            check = reader.ask(smiles=plain, names=names)
+            if check["status"] == "ok":
+                return NameResponse(name=check["name"], source="tool", **structure)
     except WorkerStoppedError as e:
         raise StructureTooComplexError() from e
-    if check["status"] != "ok":
-        raise NoVerifiedNameError()
-    return NameResponse(name=check["name"], source="tool", **structure)
+    raise NoVerifiedNameError()
 
 
-def _propose_names(smiles: str, namer: Engine) -> list[str]:
-    """Ask both programs for a name, and put the better one first. See ADR 0007.
+def _clean_smiles(text: str) -> str:
+    """Remove what comes along when text is copied, and refuse what RDKit would ignore."""
+    visible = "".join(c for c in text if unicodedata.category(c) != "Cf")  # zero-width characters
+    smiles = visible.strip().strip(_QUOTATION_MARKS).strip()
+    if len(smiles.split()) != 1:
+        raise InvalidSmilesError("Enter one SMILES, without spaces or line breaks inside.")
+    if not (smiles.isascii() and smiles.isprintable()):
+        raise InvalidSmilesError(
+            "A SMILES has only plain letters, digits and symbols. Look for a letter from another "
+            'alphabet, or for a "\N{HORIZONTAL ELLIPSIS}" where the text was cut off.'
+        )
+    return smiles
 
-    Orthonym writes the best names, but only those it calls preferred. For other molecules, Openclatura
-    is easier to read. But it puts nothing between the parts of a mixture, as in "water water".
+
+def _propose_names(smiles: str, namer: Engine) -> Iterator[list[str]]:
+    """Yield lists of names to check, the best ones first. See ADR 0007."""
+    if salt := _split_salt(smiles):
+        rest, ending = salt
+        for names in _ask_both(rest, namer):
+            yield [f"{name} {ending}" for name in names]
+    yield from _ask_both(smiles, namer)
+
+
+def _ask_both(smiles: str, namer: Engine) -> Iterator[list[str]]:
+    """Ask both programs for a name, and yield the one that reads better first.
+
+    Raises:
+        EngineUnavailableError: after yielding, if one of them was too busy to answer. Otherwise we
+            would say that there is no name, although there may be one.
     """
-    if salt := _split_hydrohalide(smiles):
-        base, ending = salt
-        return [f"{name} {ending}" for name in _propose_names(base, namer)]
-
+    replies: dict[str, dict[str, Any]] = {}
+    busy = None
     # The fast one first: Orthonym can run out of time, and then the next request has to wait
-    openclatura = _propose_name("openclatura", smiles, namer)
-    orthonym = _propose_name("orthonym", smiles, namer)
-    parts = smiles.split(".")
-    is_mixture = len(parts) > 1 and not any(_is_ion(part) for part in parts)
-    if orthonym.get("is_preferred") or is_mixture:
-        proposals = [orthonym, openclatura]
-    else:
-        proposals = [openclatura, orthonym]
-    return [proposal["name"] for proposal in proposals if proposal["status"] == "ok"]
+    for program in ("openclatura", "orthonym"):
+        try:
+            reply = namer.ask(program=program, smiles=smiles)
+        except WorkerStoppedError:
+            continue  # the other program may still have a name
+        except EngineUnavailableError as e:
+            busy = e
+            continue
+        if reply["status"] == "ok":
+            replies[program] = reply
+
+    names = [
+        replies[program]["name"] for program in ("orthonym", "openclatura") if program in replies
+    ]
+    pieces = smiles.split(".")
+    # Openclatura puts nothing between the molecules of a mixture, as in "water water"
+    is_mixture = len(pieces) > 1 and not any(_is_ion(piece) for piece in pieces)
+    if len(names) == 2 and not replies["orthonym"]["is_preferred"] and not is_mixture:
+        names.sort(key=_count_faults)
+    if names:
+        yield names
+    if busy:
+        raise busy
 
 
-def _split_hydrohalide(smiles: str) -> tuple[str, str] | None:
-    """Split a salt such as CN.Cl into CN and "hydrochloride", which both programs avoid."""
-    parts = smiles.split(".")
-    acids = [part for part in parts if part in _HYDROHALIDES]
-    bases = [part for part in parts if part not in _HYDROHALIDES]
-    if len(bases) != 1 or len(set(acids)) != 1 or len(acids) not in _MULTIPLES:
+def _count_faults(name: str) -> tuple[bool, int]:
+    """Say how awkward a name is, for comparing two names of the same molecule."""
+    groups = enumerate(_PRINCIPAL_GROUPS)
+    rank = next((i for i, group in groups if group.search(name)), len(_PRINCIPAL_GROUPS))
+    return bool(_AWKWARD.search(name)), rank
+
+
+def _split_salt(smiles: str) -> tuple[str, str] | None:
+    """Split a salt such as CN.Cl.O into CN and "hydrochloride monohydrate".
+
+    That is how chemists name the acid and the water in a salt, but the programs often do not.
+    """
+    pieces = [piece for piece in smiles.split(".") if piece != "O"]
+    waters = len(smiles.split(".")) - len(pieces)
+    acids = [piece for piece in pieces if piece in _HYDROHALIDES]
+    others = [piece for piece in pieces if piece not in _HYDROHALIDES]
+    endings = []
+    if len(others) == 1 and _is_base(others[0]) and len(set(acids)) == 1 and len(acids) <= 4:
+        pieces = others
+        multiple = "" if len(acids) == 1 else _MULTIPLES[len(acids) - 1]
+        endings.append(multiple + _HYDROHALIDES[acids[0]])
+    elif not any(_CHARGE.search(piece) for piece in pieces):
+        return None  # next to an ordinary molecule, IUPAC calls water "—water (1/1)"
+    if 0 < waters <= len(_MULTIPLES):
+        endings.append(_MULTIPLES[waters - 1] + "hydrate")
+    elif waters:
         return None
-    return bases[0], _MULTIPLES[len(acids)] + _HYDROHALIDES[acids[0]]
+    return (".".join(pieces), " ".join(endings)) if endings else None
+
+
+def _is_base(smiles: str) -> bool:
+    """Find out if this could form a salt with an acid. Nearly all such molecules have nitrogen."""
+    return bool(_NITROGEN.search(smiles)) and not _is_ion(smiles)
 
 
 def _is_ion(smiles: str) -> bool:
-    charges = re.findall(r"([+-])(\d*)\]", smiles)
-    return sum(int(sign + (number or "1")) for sign, number in charges) != 0
-
-
-def _propose_name(program: str, smiles: str, namer: Engine) -> dict[str, Any]:
-    try:
-        return namer.ask(program=program, smiles=smiles)
-    except WorkerStoppedError:
-        return {"status": "none"}  # the other program may still have a name
+    return sum(int(sign + (number or "1")) for sign, number in _CHARGE.findall(smiles)) != 0

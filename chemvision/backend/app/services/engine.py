@@ -8,7 +8,9 @@ import json
 import subprocess  # nosec B404 - runs only the fixed command below
 import sys
 import threading
-from collections.abc import Sequence
+from collections import deque
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -23,6 +25,43 @@ _BACKEND_ROOT = Path(__file__).resolve().parents[2]
 
 class WorkerStoppedError(Exception):
     """The worker took too long or crashed on this request. The next request gets a new worker."""
+
+
+class Queue:
+    """A lock that goes to whoever has waited longest. threading.Lock does not promise that.
+
+    With an ordinary lock, a conversion that asks twice in a row often gets both turns, and the others
+    wait until they run out of time.
+    """
+
+    def __init__(self) -> None:
+        self._guard = threading.Lock()
+        self._is_taken = False
+        self._waiting: deque[threading.Event] = deque()
+
+    @contextmanager
+    def turn(self, timeout: float | None = None) -> Iterator[None]:
+        """Wait for a turn, and hold it for the "with" block. Raises TimeoutError."""
+        with self._guard:
+            my_turn = threading.Event()
+            if self._is_taken:
+                self._waiting.append(my_turn)
+            else:
+                self._is_taken = True
+                my_turn.set()
+        if not my_turn.wait(timeout):
+            with self._guard:
+                if not my_turn.is_set():  # it can still come at the last moment
+                    self._waiting.remove(my_turn)
+                    raise TimeoutError
+        try:
+            yield
+        finally:
+            with self._guard:
+                if self._waiting:
+                    self._waiting.popleft().set()
+                else:
+                    self._is_taken = False
 
 
 class Engine:
@@ -50,21 +89,21 @@ class Engine:
         self._queue_timeout = queue_timeout
         self._command = command or (sys.executable, "-m", f"app.services.{worker}")
         self._logger = logger.bind(worker=worker)
-        self._lock = threading.Lock()
+        self._queue = Queue()
         self._process: subprocess.Popen[str] | None = None
         self._request_ids = itertools.count(1)
 
     def warm_up(self) -> None:
         """Start the worker ahead of the first request. Failure is only logged: requests try again."""
         try:
-            with self._lock:
+            with self._queue.turn():
                 self._ensure_running()
         except EngineUnavailableError:
             self._logger.error("worker_warm_up_failed")
 
     def stop(self) -> None:
         """End the worker. The next request starts a new one."""
-        with self._lock:
+        with self._queue.turn():
             process, self._process = self._process, None
             if process is None:
                 return
@@ -81,15 +120,14 @@ class Engine:
             WorkerStoppedError: if the worker took too long or crashed on this request.
             EngineUnavailableError: if it does not work at all, or is busy with other requests.
         """
-        if not self._lock.acquire(timeout=self._queue_timeout):
-            self._logger.warning("worker_busy")
-            raise EngineUnavailableError()
         try:
-            process = self._ensure_running()
-            numbered_request = {**request, "id": next(self._request_ids)}
-            reply = self._exchange(process, numbered_request, self._timeout)
-        finally:
-            self._lock.release()
+            with self._queue.turn(self._queue_timeout):
+                process = self._ensure_running()
+                numbered_request = {**request, "id": next(self._request_ids)}
+                reply = self._exchange(process, numbered_request, self._timeout)
+        except TimeoutError as e:
+            self._logger.warning("worker_busy")
+            raise EngineUnavailableError() from e
 
         if reply is None:
             raise WorkerStoppedError()

@@ -1,6 +1,6 @@
 # Continuous integration
 
-Two workflows run on GitHub Actions: on every push to `master`, `main`, `develop` and `claude/**`, on pull requests to the first three, and by hand from the Actions tab. Packages come from the lockfiles, so a run rarely breaks without a change in this repository. What can still move is the base images, the runner, the actions' own releases and the list of known vulnerabilities.
+Two workflows run on GitHub Actions: on every push to `master`, `main`, `develop` and `claude/**`, on pull requests to the first three, and by hand from the Actions tab. Packages come from the lockfiles, so a run rarely breaks without a change in this repository. What can still move is the base images, the runner, the actions' own releases and the list of known vulnerabilities. Two Java programs that write names come from GitHub releases, with a checksum; if GitHub does not deliver them, re-run the job.
 
 ## CI (`workflows/ci.yml`)
 

@@ -22,7 +22,7 @@
 
 Names that people type are harder. OPSIN does not know everyday and trade names, such as aspirin, so we look those up in a table made from [ChEBI](https://www.ebi.ac.uk/chebi/). On the 1,128 names of the ESOL solubility set, 85% gave the right atoms and bonds (55% without the table). 12% gave no result, and 2% gave a different molecule than ESOL does. Most of those are mistakes in ESOL. [ADR 0006](ADRs/0006-everyday-names.md) has the details.
 
-For **structure to name**, [Orthonym](https://pypi.org/project/orthonym/) and [Openclatura](https://pypi.org/project/openclatura/) write the names, and OPSIN reads them back. You only see a name if that gives exactly the same molecule. 98.1% of 4,000 molecules from PubChem got such a name; for the others, the app says that it has none. The name is not always the one that IUPAC prefers. [ADR 0007](ADRs/0007-structure-to-name.md) has the details.
+For **structure to name**, [Orthonym](https://pypi.org/project/orthonym/) and [Openclatura](https://pypi.org/project/openclatura/) write the names, and OPSIN reads them back. You only see a name if that gives exactly the same molecule. 98.2% of 4,000 molecules from PubChem got such a name; for the others, the app says that it has none. The name is not always the one that IUPAC prefers. [ADR 0007](ADRs/0007-structure-to-name.md) has the details.
 
 ## Quick Start
 
@@ -162,7 +162,7 @@ ChemVision is a monorepo with clear separation of concerns:
 
 - **Frontend**: Next.js 16 (App Router), TypeScript, Tailwind CSS, shadcn/ui
 - **Backend**: FastAPI (Python 3.11+), Pydantic v2, structured logging
-- **Chemistry**: OPSIN, RDKit and a table of everyday names in a child process of the backend ([why](ADRs/0005-name-engine.md)). The Java that OPSIN needs is installed with the Python packages
+- **Chemistry**: OPSIN, RDKit and a table of everyday names in a child process of the backend ([why](ADRs/0005-name-engine.md)), and Orthonym and Openclatura in a second one ([why](ADRs/0007-structure-to-name.md)). The Java that they need is installed with the Python packages
 - **Ops**: Docker Compose for local dev, GitHub Actions for CI
 
 See [ADRs](./ADRs) for architectural decision records.
@@ -181,6 +181,6 @@ MIT License - see [LICENSE](./LICENSE). The [table of everyday names](backend/ap
 
 ## Acknowledgments
 
-- [OPSIN](https://github.com/dan2097/opsin) and [RDKit](https://www.rdkit.org/) do the chemistry
+- [OPSIN](https://github.com/dan2097/opsin), [Orthonym](https://pypi.org/project/orthonym/), [Openclatura](https://pypi.org/project/openclatura/) and [RDKit](https://www.rdkit.org/) do the chemistry
 - The everyday names come from [ChEBI](https://www.ebi.ac.uk/chebi/)
 - The test names come from [PubChem](https://pubchem.ncbi.nlm.nih.gov/) and, through [DeepChem](https://github.com/deepchem/deepchem), from the ESOL solubility set

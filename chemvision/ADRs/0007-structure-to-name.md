@@ -34,7 +34,10 @@ knowing which program wrote which. They gave the same rating in 567 of 600 cases
 | Orthonym | 74% | 4% | 22% |
 
 Orthonym knows its weak spot. It marks names that it takes for the preferred IUPAC name. Of those ratings, 199 of 202 were
-good. Of its other names, 88 of 198 were bad.
+good. Of its other names, 88 of 198 were bad, and nearly all of those have one of two faults:
+
+- They miss the most important group of the molecule, as "N-(3-methylbutanoyl)pyrrolidine" does for a ketone.
+- They have a "tricyclo[…]" name for a common ring system.
 
 ## Decision
 
@@ -48,15 +51,30 @@ The user sees the first one that gives exactly the same molecule.
 |---|---|---|
 | Orthonym has a preferred name | Orthonym | Openclatura |
 | A mixture of neutral molecules | Orthonym: "glycine—water (1/1)" | Openclatura: "2-aminoacetic acid water" |
-| Anything else | Openclatura | Orthonym |
+| Anything else | the name with fewer faults, or Orthonym's | the other one |
 
-**We add "hydrochloride" ourselves.** For a base next to HCl, HBr or HI, the programs name the base. For `CN(C)C.Cl`, Orthonym
-writes "N,N-dimethylmethanaminium chloride", in which a hydrogen atom has moved, so the check rejects it. Openclatura writes
-"hydrogen chloride trimethylazane". Our answer is "N,N-dimethylmethanamine hydrochloride".
+To count faults, we compare the endings of the names. IUPAC ranks the groups of a molecule (acid, ester, amide, … amine), and a
+name should end with the highest one. A few patterns that mark an awkward name count more than that, such as `cyclo[` or
+`benzene-1-carboxamide`. This is a rule of thumb, and it does not have to be right: both names are correct.
+
+We found this rule in the ratings above. So we tested it on 111 other molecules for which it changes the order, with three AI
+judges who did not know the source. They preferred the new choice for 50 molecules and the old one for 29. 31 were ties, and
+the judges disagreed on one. Then we added the other patterns, which settle 11 of the 29.
+
+**We add "hydrochloride" and "trihydrate" ourselves.** For a base next to HF, HCl, HBr or HI, and for a salt with water, the programs
+name the rest. For `CN(C)C.Cl`, Orthonym writes "N,N-dimethylmethanaminium chloride", in which a hydrogen atom has moved, so the check
+rejects it. Openclatura writes "hydrogen chloride trimethylazane". Our answer is "N,N-dimethylmethanamine hydrochloride". Without
+this, a hydrate would be called "sodium acetate water water water".
 
 **The check is strict.** Charges, isotopes, stereochemistry and the place of every hydrogen atom have to be the same. Only the style of
-drawing does not count, such as `S=O` and `[S+][O-]`. A name also fails if OPSIN has doubts about it ("dichlorobenzene"), or if it
-says more than the SMILES does ("rac-"). The table of everyday names has no say, because it has mistakes.
+drawing does not count, such as `S=O` and `[S+][O-]`, or `Cl` and `[H+].[Cl-]`. `structures.py` has the list of these styles. We do not
+use RDKit's own list, because some of its rules remove the E or Z of a double bond: names that left it out passed our check. A name
+also fails if OPSIN has doubts about it ("dichlorobenzene"), or if it says more than the SMILES does ("rac-"). The table of everyday
+names has no say, because it has mistakes.
+
+**We refuse what RDKit would skip without a word**, because the check cannot miss what it never sees. This is the arrangement of allenes
+(`CC=[C@]=CC`) and of a few rings and cages, and letters that are not ASCII at the ends of the text: RDKit reads `OC` followed by a
+Cyrillic С as methanol.
 
 **Without a checked name, there is no answer**, only the error `NO_VERIFIED_NAME` (422). No setting turns the check off.
 
@@ -76,15 +94,16 @@ molecules, its preferred names were the same with ours for 2,055. For the other 
 
 - **Only Openclatura**: smaller and faster, and it verifies almost as many names. But we estimate that 74% of its names for all molecules are good, against 87% for the two together. Those numbers come from the same 200 molecules that led to the order above.
 - **Only Orthonym**: 82% good, but 15% bad, against 3% for the two together.
-- **NISPO as a third**: it would add about 1% more molecules, with the least readable names.
+- **NISPO as a third**: it would add 2 of the 2,057 molecules (0.1%), with the least readable names.
 - **Our prototype**: it was the fallback in case the packages were no good. It is in the Git history.
 - **Neural models**: they write names that look right and are not. The one we tried gave other answers when the same SMILES was written in another order.
 
 ## Consequences
 
-- **98.1% of the 4,000 PubChem molecules get a verified name.** Most of the others are radicals, metal compounds, or contain unusual atoms. The test repeats every eighth molecule and fails below 98% (it had 494 of 500).
-- Half of the molecules take less than 0.15 s and 99% less than 2.5 s. 14 of the 4,000 made a program run into the time limit. The naming process uses 320 to 410 MB of memory, and the image grows by about 60 MB.
-- "Verified" is only as good as OPSIN. We repeated the check for 5,550 names with InChI instead of our own comparison, and all of them passed. With OPSIN 2.9.0 as the reader, one name gave a different molecule, so one of the two versions reads it wrongly.
+- **98.2% of the 4,000 PubChem molecules get a verified name.** Most of the others are radicals, metal compounds, or contain unusual atoms. The test repeats every eighth molecule and fails below 98% (it had 494 of 500).
+- Half of the molecules take less than 0.15 s and 99% less than 3 s. About 15 of the 4,000 made a program run into the time limit. The naming process uses 320 to 410 MB of memory, and the image grows by about 60 MB.
+- "Verified" is only as good as OPSIN. We repeated the check for 5,562 names with InChI instead of our own comparison, and all of them passed (12 of them only when HCl was drawn in the same way). With OPSIN 2.9.0 as the reader, one name gave a different molecule, so one of the two versions reads it wrongly.
+- OPSIN does not read most names with a lower-case r or s, which mark the middle of a symmetric molecule. So ribitol and similar molecules have no name. "cis" and "trans" work.
 - SMILES with extensions (`|&1:1|`) are refused. RDKit would ignore the part that says "this is a mix of mirror images".
 - Orthonym needs two Java programs that are not on PyPI: OPSIN 2.9.0 and [centres](https://github.com/SiMolecule/centres) 1.2.1. It downloads them from GitHub (16 MB) and compares them with built-in checksums. `make install`, CI and the image build do that ahead of time. In the image, downloads at run time are off.
 - centres contains the CDK (LGPL) and vecmath (GPL with classpath exception). Whoever publishes our image has to include their licences.

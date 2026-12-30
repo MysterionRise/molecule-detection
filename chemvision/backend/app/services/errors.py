@@ -90,7 +90,7 @@ class StructureTooComplexError(ConversionError):
 
     status_code = 422
     error_code = "STRUCTURE_TOO_COMPLEX"
-    message = "Drawing this molecule took too long, so it was stopped."
+    message = "This molecule took too long, so we stopped. It may be very large or complicated."
 
 
 class NoVerifiedNameError(ConversionError):
