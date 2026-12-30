@@ -246,6 +246,8 @@ def structure_to_name(smiles: str, reader: Engine = reader, namer: Engine = name
                 raise InvalidSmilesError()
             case "too_large":
                 raise StructureTooLargeError()
+            case "unsupported":
+                raise NoVerifiedNameError()
             case "unreadable_stereo":
                 raise NoVerifiedNameError(
                     "This SMILES describes an arrangement in space that we cannot check, so we would "

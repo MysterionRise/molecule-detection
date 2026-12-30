@@ -63,8 +63,8 @@ the judges disagreed on one. Then we added the other patterns, which settle 11 o
 
 **We add "hydrochloride" and "trihydrate" ourselves.** For a base next to HF, HCl, HBr or HI, and for a salt with water, the programs
 name the rest. For `CN(C)C.Cl`, Orthonym writes "N,N-dimethylmethanaminium chloride", in which a hydrogen atom has moved, so the check
-rejects it. Openclatura writes "hydrogen chloride trimethylazane". Our answer is "N,N-dimethylmethanamine hydrochloride". Without
-this, a hydrate would be called "sodium acetate water water water".
+rejects it. Openclatura writes "hydrogen chloride trimethylazane". Our answer is "N,N-dimethylmethanamine hydrochloride". Orthonym
+names many salts with water correctly, but not all: without this, `[NH3+]CC(=O)[O-].O` would be called "2-ammonioacetate water".
 
 **The check is strict.** Charges, isotopes, stereochemistry and the place of every hydrogen atom have to be the same. Only the style of
 drawing does not count, such as `S=O` and `[S+][O-]`, or `Cl[Cu]Cl` and `[Cu+2].[Cl-].[Cl-]`. `identity.py` has the list of these styles. We do not
@@ -73,11 +73,12 @@ also fails if OPSIN has doubts about it ("dichlorobenzene"), or if it says more 
 names has no say, because it has mistakes.
 
 **We refuse what RDKit would skip without a word**, because the check cannot miss what it never sees. This is the arrangement of allenes
-(`CC=[C@]=CC`), of trans-cycloheptene and of a few other rings and cages, and letters that are not ASCII at the ends of the text: RDKit
+(`CC=[C@]=CC`), of trans-cycloheptene, of two equal rings that share an atom (`C1CCO[C@]2(C1)CCCCO2`) and of a few other rings and cages, and letters that are not ASCII at the ends of the text: RDKit
 reads `OC` followed by a Cyrillic С as methanol. RDKit also turns some double bonds in rings around when a SMILES has explicit
 hydrogen atoms, as in `[H]/C1=C(/[H])CCCCCC1`. We write those marks anew. To test all this, we wrote 18,000 molecules in 196,000
 ways, and none was read as another molecule. For 76,000 SMILES from ChEBI, 99.4% gave the InChIKey that ChEBI has. In the others that we
-looked at, ChEBI contradicts itself.
+looked at, ChEBI contradicts itself. One case is left: if a SMILES contradicts itself where a ring closes, as in `C-1CCCCC=1`, RDKit
+picks one of the two bonds. The drawing shows which.
 
 **Without a checked name, there is no answer**, only the error `NO_VERIFIED_NAME` (422). No setting turns the check off.
 
@@ -106,7 +107,7 @@ molecules, its preferred names were the same with ours for 2,055. For the other 
 
 - **98.2% of the 4,000 PubChem molecules get a verified name.** Most of the others are radicals, metal compounds, or contain unusual atoms. The test repeats every eighth molecule and fails below 98% (it had 494 of 500).
 - **89% of the names read well.** Two AI judges rated 150 names that the finished app gave to molecules that nobody had rated before. Of the 300 ratings, 268 were good, 21 clumsy and 11 bad. The bad ones mostly hide the main group of the molecule, such as an amide, in a prefix. No chemist has checked this.
-- Half of the molecules take less than 0.15 s and 99% less than 3 s. About 15 of the 4,000 made a program run into the time limit. The naming process uses 320 to 410 MB of memory, and the image grows by about 60 MB.
+- Half of the molecules take less than 0.2 s and 99% less than 3 s. About 15 of the 4,000 made a program run into the time limit. The naming process uses 320 to 410 MB of memory, and the image grows by about 60 MB.
 - "Verified" is only as good as OPSIN. We repeated the check for 5,562 names with InChI instead of our own comparison, and all of them passed (12 of them only when HCl was drawn in the same way). With OPSIN 2.9.0 as the reader, one name gave a different molecule, so one of the two versions reads it wrongly.
 - OPSIN does not read most names with a lower-case r or s, which mark the middle of a symmetric molecule. So ribitol and similar molecules have no name. "cis" and "trans" work.
 - SMILES with extensions (`|&1:1|`) are refused. RDKit would ignore the part that says "this is a mix of mirror images".

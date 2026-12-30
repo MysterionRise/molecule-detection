@@ -204,6 +204,7 @@ Major architectural decisions are documented in `ADRs/`. Read these before makin
 - `0004-testing-strategy.md`
 - `0005-name-engine.md`
 - `0006-everyday-names.md`
+- `0007-structure-to-name.md`
 
 ## Getting Help
 

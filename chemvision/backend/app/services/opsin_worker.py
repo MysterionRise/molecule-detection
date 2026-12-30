@@ -180,12 +180,17 @@ def check_structure(smiles: str) -> dict[str, Any]:
 
 def prepare_for_naming(smiles: str) -> dict[str, Any]:
     """Check and draw a structure that needs a name, and add the "plain" SMILES to ask for it."""
-    reply = check_structure(without_hydrogen_atoms(smiles))
-    if reply["status"] != "ok":
-        return reply
-    if has_unreadable_stereo(smiles):
-        return {"status": "unreadable_stereo"}
-    return {**reply, "plain": in_one_style(reply["smiles"])}
+    try:
+        reply = check_structure(without_hydrogen_atoms(smiles))
+        if reply["status"] != "ok":
+            return reply
+        if has_unreadable_stereo(smiles):
+            return {"status": "unreadable_stereo"}
+        plain = in_one_style(reply["smiles"])
+    except Exception:
+        # RDKit accepts some odd bonds, such as Cl:[H], and fails on them later, in several ways
+        plain = None
+    return {**reply, "plain": plain} if plain else {"status": "unsupported"}
 
 
 def find_correct_name(opsin: Any, smiles: str, names: Iterable[str]) -> dict[str, Any]:

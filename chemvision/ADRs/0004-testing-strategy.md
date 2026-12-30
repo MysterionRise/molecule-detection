@@ -111,6 +111,7 @@ fail_under = 80  # in [tool.coverage.report]
 - `tests/components/ImageToStructureForm.test.tsx`
 - `tests/components/ResultCard.test.tsx`
 - `tests/components/StructureResult.test.tsx`
+- `tests/components/NameResult.test.tsx`
 - `tests/components/Tabs.test.tsx`
 
 #### Test Configuration
@@ -175,6 +176,8 @@ frontend/tests/
     ├── StructureToNameForm.test.tsx
     ├── ImageToStructureForm.test.tsx
     ├── ResultCard.test.tsx
+    ├── StructureResult.test.tsx
+    ├── NameResult.test.tsx
     └── Tabs.test.tsx
 
 frontend/e2e/

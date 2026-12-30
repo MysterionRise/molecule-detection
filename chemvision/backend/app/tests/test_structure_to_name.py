@@ -160,6 +160,15 @@ class TestInput:
             "Cc1ccc2c(c1)C[N@]1C[N@@]2Cc2cc(C)ccc21",  # Tröger's base
             "C1=C/CCCCC/1",
             "F/C1=C(/F)CCCCC1",
+            # Two equal halves that share one atom: the mirror image is another molecule
+            "C1CCO[C@]2(C1)CCCCO2",
+            "C1CCO[C@@]2(C1)CCCCO2",
+            "C1C[C@@]2(CCC3=C2C(=CC=C3)O)C4=C1C=CC=C4O",
+            "C1C[C@]2(C[C@H]1C)C[C@@H](C)CC2",
+            "C[Te@+](CC)CCC",
+            "C[Sb@](CC)c1ccccc1",
+            # Nothing says how the double bond in the middle is arranged
+            r"[H]/C(C)=C(/[H])C([H])=C([H])C(\[H])=C(\[H])C",
         ],
     )
     def test_arrangement_that_rdkit_would_ignore(self, smiles: str) -> None:
@@ -173,6 +182,8 @@ class TestInput:
             "C1=C\\CCCCC/1",
             "F/C1=C(\\F)CCCCC1",
             "C1=C/CCCC/1",
+            "C1C[C@]2(C1)CCCC2",
+            "C1CC[C@@]2(CC1)OCCO2",
             # The marks in the ring belong to the chains
             "C/C=C/C1=C(/C=C/[C@H](C)O)COC1=O",
         ],
@@ -180,6 +191,17 @@ class TestInput:
     def test_marks_that_say_nothing_new(self, smiles: str) -> None:
         """In small rings, every double bond is Z."""
         assert naming.structure_to_name(smiles).name
+
+    @pytest.mark.parametrize("smiles", ["Cl->[Fe]<-Cl", "[H]~n1cccc1", "C[N-][N+]#[N+]N", "Cl:[H]"])
+    def test_odd_bonds_do_not_stop_the_engine(self, smiles: str) -> None:
+        """RDKit reads these, but fails on them later."""
+        naming.structure_to_name("CCO")
+        process = naming.reader._process
+
+        with pytest.raises(NoVerifiedNameError):
+            naming.structure_to_name(smiles)
+
+        assert naming.reader._process is process
 
     def test_too_large(self) -> None:
         with pytest.raises(StructureTooLargeError):
@@ -210,7 +232,9 @@ class TestOnlyVerifiedNames:
             ("CCO", "\N{TEST TUBE}"),
             # OPSIN reads these as the molecule, but the name means more than that
             ("Clc1ccccc1Cl", "dichlorobenzene"),
-            ("C[C@H](F)Cl", "rac-(1S)-1-chloro-1-fluoroethane"),
+            ("CC(F)Cl", "rac-(1S)-1-chloro-1-fluoroethane"),
+            ("CC(F)Cl", "rel-(1S)-1-chloro-1-fluoroethane"),
+            ("CCC(C)O", "(+)-butan-2-ol"),
             # Only our table of everyday names knows it, and that table has mistakes
             ("CC(=O)Oc1ccccc1C(=O)O", "acetylsalicylsaeure"),
         ],
@@ -365,6 +389,14 @@ class TestNamingWorker:
         request = {"program": "orthonym", "smiles": "CCO"}
         assert naming_worker.answer({"orthonym": fail}, request) == NONE
 
+    @pytest.mark.parametrize(
+        ("smiles", "is_preferred"), [("CN(C)C.CCO", True), ("CC(=O)[O-].[Na+].O.O.O", False)]
+    )
+    def test_names_that_orthonym_prefers(self, smiles: str, is_preferred: bool) -> None:
+        """This decides which name comes first."""
+        reply = naming.namer.ask(program="orthonym", smiles=smiles)
+        assert reply["is_preferred"] is is_preferred
+
 
 class TestSameMolecule:
     """What the check compares."""
@@ -376,6 +408,11 @@ class TestSameMolecule:
             ("C[S@+]([O-])c1ccccc1", "C[S@](=O)c1ccccc1"),
             ("C1=CC=CC=C1O", "Oc1ccccc1"),
             ("CN(=O)=O", "C[N+](=O)[O-]"),
+            ("O=n1ccccc1", "[O-][n+]1ccccc1"),
+            ("CN=N#N", "CN=[N+]=[N-]"),
+            ("C=N#N", "C=[N+]=[N-]"),
+            ("CP(=O)=O", "C[P+](=O)[O-]"),
+            ("C[S+2]([O-])([O-])C", "CS(C)(=O)=O"),
             ("C[Se+](C)[O-]", "C[Se](C)=O"),
             ("C[P+](C)(C)[O-]", "CP(C)(C)=O"),
             ("C[N-][N+]#N", "CN=[N+]=[N-]"),
@@ -410,6 +447,8 @@ class TestSameMolecule:
             (r"[O-]/C(C)=C/C=[N+](C)C", r"[O-]/C(C)=C\C=[N+](C)C"),
             ("C[N@]1C[C@H]1C", "C[N@@]1C[C@H]1C"),  # a small ring keeps the nitrogen in place
             ("[Fe+2].[Cl-].[Cl-]", "Cl[Fe](Cl)Cl"),
+            ("F[Sn@](Cl)(Br)I", "F[Sn@@](Cl)(Br)I"),
+            ("F[Pt@SP1](F)(Cl)Cl", "F[Pt@SP2](F)(Cl)Cl"),
             ("C[Hg]Cl", "C[Hg+].[Cl-]"),  # the carbon atom shares its electrons
             ("CC1C[N@]2C[N@]1CC2", "CC1CN2CCN1C2"),  # no carbon atom says how this cage is built
             ("C[N@+](CC)(CCC)CCCC", "C[N+](CC)(CCC)CCCC"),

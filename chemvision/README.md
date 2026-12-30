@@ -103,7 +103,7 @@ If a structure has no result, the response is a 422 with one of these codes:
 | `INVALID_SMILES` | The input is not a valid SMILES, or more than one |
 | `NO_VERIFIED_NAME` | No name passed the check. Typical for radicals, metal compounds and structures with a `*` |
 | `STRUCTURE_TOO_LARGE` | The molecule has more than 500 atoms, not counting most hydrogen atoms |
-| `STRUCTURE_TOO_COMPLEX` | Drawing or checking took longer than 2 seconds |
+| `STRUCTURE_TOO_COMPLEX` | A naming program took longer than 5 seconds and the other one had no correct name, or drawing or checking took longer than 2 seconds. There may be a name |
 
 ### Image to Structure
 

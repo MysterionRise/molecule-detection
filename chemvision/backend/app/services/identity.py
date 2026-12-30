@@ -10,17 +10,15 @@ from rdkit.Chem.MolStandardize import rdMolStandardize
 
 from app.services.structures import is_metal
 
-# Bring atoms and bonds that people draw in several ways into one of them. RDKit has a longer list of its
-# own, but some of its rules also remove the E or Z of a double bond
+# Bring atoms and bonds that people draw in several ways into one of them. RDKit does this for nitrogen with
+# five bonds, as in CN(=O)=O, when it reads a SMILES. It has a longer list of its own for the rest, but some
+# of those rules also remove the E or Z of a double bond
 _STYLES = {
-    "nitro": "[N,P,As,Sb;X3:1](=[O,S,Se,Te:2])=[O,S,Se,Te:3]>>[*+1:1]([*-1:2])=[*:3]",
     "sulfone": "[S+2:1]([O-:2])([O-:3])>>[S+0:1](=[O-0:2])(=[O-0:3])",
     "sulfoxide": "[!O:1][S,Se;+1;D3:2]([O-:3])[!O:4]>>[*:1][*+0:2](=[O-0:3])[*:4]",
+    "phosphorus with two =O": "[P,As,Sb;+1;D3:1](=[O,S,Se,Te:2])[O,S,Se,Te;-1:3]>>[*+0:1](=[*:2])=[*+0:3]",
     "phosphate": "[P+;D4:1][O,S,Se,Te;-1:2]>>[*+0:1]=[*+0:2]",
-    "pyridine oxide": "[nH0+0:1]=[OH0+0:2]>>[n+:1][O-:2]",
-    "azide": "[*:1][N:2]=[N:3]#[N:4]>>[*:1][N:2]=[N+:3]=[N-:4]",
     "azide with a triple bond": "[*:1][N-:2][N+:3]#[N:4]>>[*:1][N+0:2]=[N+:3]=[N-:4]",
-    "diazo": "[*:1]=[N:2]#[N:3]>>[*:1]=[N+:2]=[N-:3]",
     "diazo with a triple bond": "[#6-:1][N+:2]#[N:3]>>[#6+0:1]=[N+:2]=[N-:3]",
     "ion of a thioacid": "[S,Se;-1:1][C,P,S:2]=[O;+0:3]>>[*+0:1]=[*:2][O-:3]",
 }
@@ -31,8 +29,9 @@ _ONE_STYLE = rdMolStandardize.NormalizerFromData(
 _SAME_PIECES = {"[HH]": "[H][H]", "[C]=O": "[C-]#[O+]"}
 _HALIDES = {"[F-]": "F", "[Cl-]": "Cl", "[Br-]": "Br", "[I-]": "I"}
 
-_HALIDE_OR_HYDROXIDE = Chem.MolFromSmarts("[F,Cl,Br,I,OH1;D1;+0]")
+_HALIDE_OR_HYDROXIDE = Chem.MolFromSmarts("[$([F,Cl,Br,I;H0]),OH1;D1;+0]-*")
 _ANTIMONY = 51
+_PYRAMIDS = {51, 52, 83}  # Sb, Te and Bi
 
 
 def is_same_molecule(first: str, second: str) -> bool:
@@ -59,7 +58,10 @@ def in_one_style(smiles: str) -> str | None:
     _clear_fixed_nitrogens(molecule)
     molecule = _ONE_STYLE.normalize(_split_metal_halides(molecule))
     # Writing it once is not always enough: the text can change when it is read again
-    canonical: str = Chem.CanonSmiles(Chem.MolToSmiles(molecule))  # type: ignore[no-untyped-call]
+    molecule = Chem.MolFromSmiles(Chem.MolToSmiles(molecule))
+    if molecule is None:
+        return None
+    canonical = Chem.MolToSmiles(molecule)
 
     pieces = [_SAME_PIECES.get(piece, piece) for piece in canonical.split(".")]
     for halide, acid in _HALIDES.items():  # HCl as [H+].[Cl-]
@@ -71,7 +73,7 @@ def in_one_style(smiles: str) -> str | None:
 
 def _split_metal_halides(molecule: Chem.Mol) -> Chem.Mol:
     """Draw a metal with nothing but halides and hydroxides around it as ions, as in Cl[Cu]Cl."""
-    ligands = {index for (index,) in molecule.GetSubstructMatches(_HALIDE_OR_HYDROXIDE)}
+    ligands = {index for index, _ in molecule.GetSubstructMatches(_HALIDE_OR_HYDROXIDE)}
     ions = Chem.RWMol(molecule)
     for metal in ions.GetAtoms():
         around = [atom.GetIdx() for atom in metal.GetNeighbors()]
@@ -80,6 +82,7 @@ def _split_metal_halides(molecule: Chem.Mol) -> Chem.Mol:
             and metal.GetAtomicNum() not in (0, _ANTIMONY)  # SbCl3 is called trichlorostibane
             and not metal.GetFormalCharge()
             and not metal.GetTotalNumHs()
+            and not metal.GetChiralTag()  # ions have no arrangement
             and ligands.issuperset(around)
         ):
             for index in around:
@@ -146,6 +149,8 @@ def has_unreadable_stereo(smiles: str) -> bool:
         _has_marked_allene(molecule)
         or _has_twisted_ring(molecule)
         or _has_marked_cage(molecule)
+        or _has_lost_mark(smiles, molecule)
+        or _invents_double_bond(smiles)
         or _is_better_known_to_new_method(smiles)
     )
 
@@ -235,6 +240,43 @@ def _has_marked_cage(molecule: Chem.Mol) -> bool:
     return False
 
 
+def _has_lost_mark(smiles: str, unchanged: Chem.Mol) -> bool:
+    """Look for marks that RDKit drops although the mirror image is another molecule.
+
+    It does that for Te, Sb and Bi with three neighbors, and where two equal halves share one atom, as in
+    1,7-dioxaspiro[5.5]undecane.
+    """
+    molecule = Chem.MolFromSmiles(smiles, _keep_everything())
+    ranks = list(Chem.CanonicalRankAtoms(molecule, breakTies=False, includeChirality=True))
+    rings = [set(ring) for ring in molecule.GetRingInfo().AtomRings()]
+    for before, atom in zip(unchanged.GetAtoms(), molecule.GetAtoms(), strict=True):
+        if not before.GetChiralTag() or atom.GetChiralTag():
+            continue
+        around = {neighbor.GetIdx() for neighbor in atom.GetNeighbors()}
+        kinds = sorted(ranks[index] for index in around)
+        if atom.GetAtomicNum() in _PYRAMIDS and len(set(kinds)) == len(kinds) == 3:
+            return True
+        if len(kinds) == 4 and kinds[0] == kinds[1] != kinds[2] == kinds[3]:
+            if any(
+                atom.GetIdx() in ring and len({ranks[index] for index in ring & around}) == 2
+                for ring in rings
+            ):
+                return True
+    return False
+
+
+def _invents_double_bond(smiles: str) -> bool:
+    """Find out if a double bond without marks gets some when "[H]" is removed.
+
+    In C=C-C=C-C=C, the marks for the outer ones also apply to the one in the middle.
+    """
+    if "[H" not in smiles:
+        return False
+    before = Chem.MolFromSmiles(smiles, _keep_everything())
+    after = Chem.MolFromSmiles(without_hydrogen_atoms(smiles))
+    return _count_arranged_bonds(after) > _count_arranged_bonds(before)
+
+
 def _is_better_known_to_new_method(smiles: str) -> bool:
     """RDKit's newer method knows a few more cases, such as 4-methylcyclohexylidene."""
     known = _count_arranged(Chem.MolFromSmiles(smiles))
@@ -250,4 +292,8 @@ def _is_better_known_to_new_method(smiles: str) -> bool:
 def _count_arranged(molecule: Chem.Mol) -> int:
     """Count the atoms and double bonds whose arrangement in space is known."""
     atoms = sum(bool(atom.GetChiralTag()) for atom in molecule.GetAtoms())
-    return atoms + sum(bond.GetStereo() > Chem.BondStereo.STEREOANY for bond in molecule.GetBonds())
+    return atoms + _count_arranged_bonds(molecule)
+
+
+def _count_arranged_bonds(molecule: Chem.Mol) -> int:
+    return sum(bond.GetStereo() > Chem.BondStereo.STEREOANY for bond in molecule.GetBonds())
